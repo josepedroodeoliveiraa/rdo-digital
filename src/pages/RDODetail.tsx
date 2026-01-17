@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
@@ -13,17 +13,27 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { 
   getDailyRecordStatus, 
-  findTodayRecord, 
   getStatusStyles 
 } from '@/lib/dailyRecordStatus';
 import { canCreateDailyLog, canValidateProject, getWorkTypeLabel } from '@/lib/permissions';
 import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
 import { RDOValidationStatus } from '@/types';
 import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
+import { useDailyRecords } from '@/hooks/useDailyRecords';
 
 export default function RDODetail() {
   const { id } = useParams();
   const [showValidationModal, setShowValidationModal] = useState(false);
+  const [, forceUpdate] = useState({});
+  
+  // Use the daily records hook for automatic refresh
+  const { records: dailyRecords, todayRecord, subscribe, recordCount } = useDailyRecords(id || '');
+  
+  // Subscribe to updates for automatic refresh
+  useEffect(() => {
+    const unsubscribe = subscribe();
+    return unsubscribe;
+  }, [subscribe]);
   
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
@@ -200,7 +210,7 @@ export default function RDODetail() {
           <div className="grid grid-cols-3 gap-3">
             <div className="touch-card text-center">
               <FileText className="w-6 h-6 mx-auto mb-1 text-accent" />
-              <p className="text-2xl font-bold text-foreground">{rdo.dailyRecords.length}</p>
+              <p className="text-2xl font-bold text-foreground">{recordCount}</p>
               <p className="text-xs text-muted-foreground">Registros</p>
             </div>
             <div className="touch-card text-center">
@@ -211,7 +221,7 @@ export default function RDODetail() {
             <div className="touch-card text-center">
               <Camera className="w-6 h-6 mx-auto mb-1 text-accent" />
               <p className="text-2xl font-bold text-foreground">
-                {rdo.dailyRecords.reduce((acc, dr) => acc + dr.servicePhotos.length + dr.epiPhotos.length, 0)}
+                {dailyRecords.reduce((acc, dr) => acc + dr.servicePhotos.length + dr.epiPhotos.length, 0)}
               </p>
               <p className="text-xs text-muted-foreground">Fotos</p>
             </div>
@@ -230,7 +240,6 @@ export default function RDODetail() {
                 )}
               </div>
               {!isProjectLocked && (rdo.status === 'execution' || rdo.status === 'pending') && (() => {
-                const todayRecord = findTodayRecord(rdo.dailyRecords);
                 if (todayRecord) {
                   // Today's record exists - open it instead
                   return (
@@ -295,7 +304,7 @@ export default function RDODetail() {
               </div>
             )}
 
-            {rdo.dailyRecords.length === 0 ? (
+            {dailyRecords.length === 0 ? (
               <div className="touch-card text-center py-8">
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
@@ -310,7 +319,7 @@ export default function RDODetail() {
               </div>
             ) : (
               <div className="space-y-3">
-                {rdo.dailyRecords.map((record) => {
+                {dailyRecords.map((record) => {
                   const statusInfo = getDailyRecordStatus(record);
                   const styles = getStatusStyles(statusInfo.status);
                   

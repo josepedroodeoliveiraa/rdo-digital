@@ -16,6 +16,7 @@ import { format, isToday, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { canCreateDailyLog, getWorkTypeLabel, getRoleLabel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
+import { useDailyRecords, createDailyRecord } from '@/hooks/useDailyRecords';
 
 type DailyLogStep = 'overview' | 'scaffold' | 'ppe' | 'services' | 'signature' | 'confirm';
 type PhotoSource = 'internal' | 'third_party' | '';
@@ -39,6 +40,9 @@ export default function DailyRecordNew() {
   const { id } = useParams();
   const navigate = useNavigate();
   const rdo = mockRDOs.find(r => r.id === id);
+  
+  // Use the daily records hook for automatic refresh
+  const { addRecord, hasTodayRecord, todayRecord } = useDailyRecords(id || '');
   
   // Form state
   const [step, setStep] = useState<DailyLogStep>('overview');
@@ -76,10 +80,7 @@ export default function DailyRecordNew() {
   const [responsibleName, setResponsibleName] = useState('');
   const [signatureConfirmed, setSignatureConfirmed] = useState(false);
   
-  // Check if a daily record already exists for today
-  const todayRecord = rdo?.dailyRecords.find(record => isToday(parseISO(record.date)));
-  
-  // If today's record exists, redirect to it
+  // If today's record exists (from hook), redirect to it
   if (rdo && todayRecord) {
     return <Navigate to={`/rdos/${rdo.id}/records/${todayRecord.id}`} replace />;
   }
@@ -361,54 +362,33 @@ export default function DailyRecordNew() {
       return;
     }
 
-    const dailyLogData = {
-      // CRITICAL: Project linking - every Daily Log MUST have a project_id
-      project_id: rdo.id,
-      rdoId: rdo.id,
-      projectClient: rdo.client,
-      projectLocation: `${rdo.location.city}/${rdo.location.state}`,
-      
-      // CRITICAL: Default status is 'active' - NOT draft or hidden
-      // Daily Log appears immediately in the Project Daily Log list
-      status: 'active' as const,
-      isFinalized: true, // Created logs are finalized and visible
-      
-      // CRITICAL: Date is ALWAYS set to current date - never null or empty
-      date: dailyLogDate, // Format: YYYY-MM-DD (e.g., "2024-01-17")
-      dateISO: currentDate.toISOString(), // Full ISO timestamp for precision
-      
-      // Record metadata
-      createdBy: currentUser.id,
-      createdByName: currentUser.name,
-      createdByRole: currentUser.role,
-      createdAt: currentDate.toISOString(),
-      updatedAt: currentDate.toISOString(),
-      
-      // Content
-      workAtHeight,
-      scaffold: workAtHeight ? {
-        photo: scaffoldPhoto,
-        photoSource: scaffoldPhotoSource,
-        checklist: scaffoldChecklist,
-        approval: scaffoldApproval,
-        approvedBy: isSupervisor ? currentUser.name : null,
-      } : null,
-      ppe: { photo: ppePhoto },
-      services: {
-        photos: servicePhotos,
-        description: serviceDescription,
-      },
-      signature: {
-        name: responsibleName,
-        confirmed: signatureConfirmed,
-        timestamp: currentDate.toISOString(),
-      },
-    };
+    // Create the daily record using the helper function
+    const newRecord = createDailyRecord(rdo.id, {
+      servicesDescription: serviceDescription,
+      epiPhotos: ppePhoto ? [{
+        id: `epi-${Date.now()}`,
+        url: ppePhoto,
+        type: 'epi',
+        takenAt: currentDate.toISOString(),
+      }] : [],
+      servicePhotos: servicePhotos.map((photo, index) => ({
+        id: `sp-${Date.now()}-${index}`,
+        url: photo,
+        type: 'during' as const,
+        takenAt: currentDate.toISOString(),
+      })),
+      signature: responsibleName,
+      signedAt: currentDate.toISOString(),
+    });
 
-    console.log('✅ Daily Log created as ACTIVE (immediately visible):', dailyLogData);
+    // Add to the store - this triggers automatic refresh in RDODetail
+    addRecord(newRecord);
+
+    console.log('✅ Daily Log created as ACTIVE (immediately visible):', newRecord);
     console.log(`📎 Linked to Project: ${rdo.id} (${rdo.client})`);
     console.log(`📅 Date: ${dailyLogDate} (auto-assigned to current date)`);
     console.log('📋 Status: active | Finalized: true');
+    console.log('🔄 Daily Log list will auto-refresh - no manual reload needed');
     
     navigate(`/rdos/${rdo.id}`);
   };
