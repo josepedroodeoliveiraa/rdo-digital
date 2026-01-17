@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Dashboard from "./pages/Dashboard";
 import RDOList from "./pages/RDOList";
 import RDODetail from "./pages/RDODetail";
+import DailyRecordNew from "./pages/DailyRecordNew";
 import Alerts from "./pages/Alerts";
 import Requests from "./pages/Requests";
 import CheckIn from "./pages/CheckIn";
@@ -24,6 +25,7 @@ const App = () => (
           <Route path="/" element={<Dashboard />} />
           <Route path="/rdos" element={<RDOList />} />
           <Route path="/rdos/:id" element={<RDODetail />} />
+          <Route path="/rdos/:id/daily-record/new" element={<DailyRecordNew />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/checkin" element={<CheckIn />} />
