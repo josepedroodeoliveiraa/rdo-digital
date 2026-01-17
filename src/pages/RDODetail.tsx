@@ -356,12 +356,12 @@ export default function RDODetail() {
                   );
                 }
                 
-                // Date-aware routing: /today resolves to TODAY's record by explicit date comparison
+                // Simple creation flow - user picks date in the form
                 return (
-                  <Link to={`/rdos/${rdo.id}/daily-record/today`}>
+                  <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" size="sm">
-                      <FileText className="w-4 h-4 mr-1" />
-                      Abrir Registro de Hoje
+                      <Plus className="w-4 h-4 mr-1" />
+                      Criar Registro Diário
                     </Button>
                   </Link>
                 );
@@ -403,10 +403,10 @@ export default function RDODetail() {
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
                 {!isProjectLocked && createPermission.allowed && (
-                  <Link to={`/rdos/${rdo.id}/daily-record/today`}>
+                  <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" className="mt-4">
-                      <FileText className="w-4 h-4 mr-2" />
-                      Abrir Registro de Hoje
+                      <Plus className="w-4 h-4 mr-2" />
+                      Criar Registro Diário
                     </Button>
                   </Link>
                 )}

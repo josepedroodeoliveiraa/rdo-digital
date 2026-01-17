@@ -1,15 +1,17 @@
 import { useState, useRef } from 'react';
-import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { 
   ArrowLeft, AlertTriangle, Lock, Users, HardHat, FileText, PenLine, 
   Camera, CheckCircle, XCircle, ImagePlus, Trash2,
-  ChevronRight, Construction, Clock
+  ChevronRight, Construction, Clock, Calendar
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { mockRDOs, currentUser } from '@/data/mockData';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -26,11 +28,15 @@ export default function DailyRecordNew() {
   const rdo = mockRDOs.find(r => r.id === id);
   
   // Use the daily records hook for automatic refresh
-  const { addRecord, todayRecord } = useDailyRecords(id || '');
+  const { addRecord, getRecordByDate } = useDailyRecords(id || '');
   
   // Form state
   const [step, setStep] = useState<DailyLogStep>('overview');
   const [workAtHeight, setWorkAtHeight] = useState<boolean | null>(null);
+  
+  // Date selection state - default to today
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
 
   // PPE State
   const [ppePhoto, setPpePhoto] = useState<string | null>(null);
@@ -49,10 +55,15 @@ export default function DailyRecordNew() {
   const [responsibleName, setResponsibleName] = useState('');
   const [signatureConfirmed, setSignatureConfirmed] = useState(false);
   
-  // If today's record exists (from hook), redirect to it
-  if (rdo && todayRecord) {
-    return <Navigate to={`/rdos/${rdo.id}/daily-record/${todayRecord.id}`} replace />;
-  }
+  // Get selected date as YYYY-MM-DD string
+  const getSelectedDateStr = () => {
+    const d = selectedDate;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  
+  // Check if record already exists for selected date
+  const existingRecordForDate = rdo ? getRecordByDate(getSelectedDateStr()) : null;
+  const hasExistingRecord = !!existingRecordForDate;
 
   // If no project context, show warning
   if (!rdo) {
@@ -263,6 +274,9 @@ export default function DailyRecordNew() {
 
   // Check if form can be finalized
   const canFinalize = () => {
+    // Block if record already exists for selected date
+    if (hasExistingRecord) return false;
+    
     // Block if scaffold validation is required but not approved
     if (isScaffoldBlocking()) return false;
     
@@ -271,6 +285,20 @@ export default function DailyRecordNew() {
     const signatureOk = responsibleName.trim() && signatureConfirmed;
     return ppeOk && servicesOk && signatureOk;
   };
+  
+  // Check if can proceed from overview step
+  const canProceedFromOverview = () => {
+    // Block if record already exists for selected date
+    if (hasExistingRecord) return false;
+    
+    // During execution, must answer work at height question
+    if (isExecutionPhase && workAtHeight === null) return false;
+    
+    // Block if scaffold validation is required but not approved
+    if (isScaffoldBlocking()) return false;
+    
+    return true;
+  };
 
   const handleSubmit = () => {
     // Ensure project linking - Daily Log must always be linked to a Project (RDO)
@@ -278,10 +306,15 @@ export default function DailyRecordNew() {
       console.error('Cannot create Daily Log: No Project (RDO) reference');
       return;
     }
+    
+    // Block if record already exists for selected date
+    if (hasExistingRecord) {
+      console.error('Cannot create Daily Log: Record already exists for this date');
+      return;
+    }
 
-    // CRITICAL: Date assignment - always use current date, never null or empty
-    const currentDate = new Date();
-    const dailyLogDate = currentDate.toISOString().split('T')[0]; // YYYY-MM-DD format
+    // CRITICAL: Use selected date, never null or empty
+    const dailyLogDate = getSelectedDateStr();
     
     // Validate date is not null or empty
     if (!dailyLogDate) {
@@ -289,8 +322,11 @@ export default function DailyRecordNew() {
       return;
     }
 
-    // Create the daily record using the helper function
+    const currentDate = new Date();
+
+    // Create the daily record using the helper function with SELECTED date
     const newRecord = createDailyRecord(rdo.id, {
+      date: dailyLogDate, // Use selected date, not current date
       servicesDescription: serviceDescription,
       epiPhotos: ppePhoto ? [{
         id: `epi-${Date.now()}`,
@@ -313,7 +349,7 @@ export default function DailyRecordNew() {
 
     console.log('✅ Daily Log created as ACTIVE (immediately visible):', newRecord);
     console.log(`📎 Linked to Project: ${rdo.id} (${rdo.client})`);
-    console.log(`📅 Date: ${dailyLogDate} (auto-assigned to current date)`);
+    console.log(`📅 Date: ${dailyLogDate} (user selected date)`);
     console.log('📋 Status: active | Finalized: true');
     console.log('🔄 Daily Log list will auto-refresh - no manual reload needed');
     
@@ -368,6 +404,69 @@ export default function DailyRecordNew() {
               <p className="text-muted-foreground text-sm">
                 Documentação de execução, segurança e serviços
               </p>
+            </div>
+
+            {/* Date Selection - Required before proceeding */}
+            <div className="touch-card border-accent border-2 mb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Calendar className="w-5 h-5 text-accent" />
+                <span className="font-semibold">Data do Registro</span>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Selecione a data para este registro diário
+              </p>
+              
+              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !selectedDate && "text-muted-foreground"
+                    )}
+                  >
+                    <Calendar className="mr-2 h-4 w-4" />
+                    {format(selectedDate, "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR })}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0 z-50 bg-background" align="start">
+                  <CalendarComponent
+                    mode="single"
+                    selected={selectedDate}
+                    onSelect={(date) => {
+                      if (date) {
+                        setSelectedDate(date);
+                        setDatePickerOpen(false);
+                      }
+                    }}
+                    disabled={(date) => date > new Date()}
+                    initialFocus
+                    locale={ptBR}
+                  />
+                </PopoverContent>
+              </Popover>
+              
+              {/* Warning if record already exists for selected date */}
+              {hasExistingRecord && (
+                <div className="mt-3 p-3 rounded-lg bg-destructive/10 border border-destructive/30">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-medium text-destructive">Já existe um registro para esta data</p>
+                      <p className="text-sm text-muted-foreground mt-1">
+                        Selecione outra data ou{' '}
+                        <Link 
+                          to={`/rdos/${rdo.id}/daily-record/${existingRecordForDate?.id}`}
+                          className="text-accent underline"
+                        >
+                          abra o registro existente
+                        </Link>
+                        .
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Work at Height Question - Only during Execution phase */}
@@ -477,13 +576,31 @@ export default function DailyRecordNew() {
                     </Button>
                   </Link>
                 </>
+              ) : hasExistingRecord ? (
+                <>
+                  <Button 
+                    variant="destructive" 
+                    className="w-full opacity-60 cursor-not-allowed" 
+                    size="lg"
+                    disabled
+                  >
+                    <AlertTriangle className="w-5 h-5 mr-2" />
+                    Já Existe Registro para Esta Data
+                  </Button>
+                  <Link to={`/rdos/${rdo.id}/daily-record/${existingRecordForDate?.id}`} className="block">
+                    <Button variant="outline" className="w-full">
+                      <FileText className="w-4 h-4 mr-2" />
+                      Abrir Registro Existente
+                    </Button>
+                  </Link>
+                </>
               ) : (
                 <>
                   <Button 
                     variant="accent" 
                     className="w-full" 
                     size="lg"
-                    disabled={isExecutionPhase && workAtHeight === null}
+                    disabled={!canProceedFromOverview()}
                     onClick={() => setStep('ppe')}
                   >
                     Iniciar Registro
