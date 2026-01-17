@@ -345,9 +345,26 @@ export default function DailyRecordNew() {
   };
 
   const handleSubmit = () => {
-    console.log('Daily Log submitted:', {
-      rdoId: rdo.id,
+    // Ensure project linking - Daily Log must always be linked to a Project (RDO)
+    if (!rdo || !rdo.id) {
+      console.error('Cannot create Daily Log: No Project (RDO) reference');
+      return;
+    }
+
+    const dailyLogData = {
+      // CRITICAL: Project linking - every Daily Log MUST have a project_id
+      project_id: rdo.id,
+      rdoId: rdo.id, // Redundant but explicit for clarity
+      projectClient: rdo.client,
+      projectLocation: `${rdo.location.city}/${rdo.location.state}`,
+      
+      // Record metadata
       date: new Date().toISOString(),
+      createdBy: currentUser.id,
+      createdByName: currentUser.name,
+      createdByRole: currentUser.role,
+      
+      // Content
       workAtHeight,
       scaffold: workAtHeight ? {
         photo: scaffoldPhoto,
@@ -366,7 +383,11 @@ export default function DailyRecordNew() {
         confirmed: signatureConfirmed,
         timestamp: new Date().toISOString(),
       },
-    });
+    };
+
+    console.log('✅ Daily Log created with Project linking:', dailyLogData);
+    console.log(`📎 Linked to Project: ${rdo.id} (${rdo.client})`);
+    
     navigate(`/rdos/${rdo.id}`);
   };
 
