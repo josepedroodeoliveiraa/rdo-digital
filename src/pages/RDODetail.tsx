@@ -435,25 +435,31 @@ export default function RDODetail() {
                   const hasServicePhotos = record.servicePhotos.length > 0;
                   const hasServiceDescription = !!record.servicesDescription && record.servicesDescription.trim().length > 0;
                   
+                  // Calculate completion count for visual indicator
+                  const completedCount = [hasEpiPhotos, hasServicePhotos, hasServiceDescription].filter(Boolean).length;
+                  const isFullyComplete = completedCount === 3;
+                  
                   return (
                     <Link
                       key={record.id}
                       to={`/rdos/${rdo.id}/daily-record/${record.id}`}
                       className={cn(
                         "touch-card block border-l-4",
-                        styles.borderColor
+                        isFullyComplete ? "border-success" : "border-accent"
                       )}
                     >
-                      {/* Header Row */}
+                      {/* Header Row - Focus on completed work */}
                       <div className="flex items-start gap-3">
+                        {/* Completion indicator - shows progress, not warnings */}
                         <div className={cn(
                           "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                          styles.bgColor, styles.textColor
+                          isFullyComplete ? "bg-success/10 text-success" : "bg-accent/10 text-accent"
                         )}>
-                          {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
-                          {statusInfo.status === 'warning' && <AlertTriangle className="w-5 h-5" />}
-                          {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
-                          {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
+                          {isFullyComplete ? (
+                            <CheckCircle className="w-5 h-5" />
+                          ) : (
+                            <FileText className="w-5 h-5" />
+                          )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -487,94 +493,14 @@ export default function RDODetail() {
                             }
                             {!record.checkIn && record.checkOut && `Check-out: ${record.checkOut.time}`}
                           </p>
-                          {/* Single warning message for missing check-in, below the date */}
+                          {/* Subtle note for missing check-in - de-emphasized */}
                           {!hasCheckIn && (
-                            <p className="text-xs text-warning mt-1">
-                              Registro diário criado sem check-in
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Sem check-in registrado
                             </p>
                           )}
                         </div>
                         <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-2" />
-                      </div>
-                      
-                      {/* Content Summary - All sections visible */}
-                      <div className="mt-3 pt-3 border-t border-border/50">
-                        <div className="grid grid-cols-2 gap-2">
-                          {/* EPI Photos */}
-                          <div className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg text-xs",
-                            hasEpiPhotos ? "bg-success/5 text-success" : "bg-destructive/5 text-destructive"
-                          )}>
-                            {hasEpiPhotos ? (
-                              <CheckCircle className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 shrink-0" />
-                            )}
-                            <div className="min-w-0">
-                              <p className="font-medium">Fotos EPI</p>
-                              <p className="text-[10px] opacity-80">
-                                {hasEpiPhotos ? `${record.epiPhotos.length} foto(s)` : 'Pendente'}
-                              </p>
-                            </div>
-                          </div>
-                          
-                          {/* Service Photos */}
-                          <div className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg text-xs",
-                            hasServicePhotos ? "bg-success/5 text-success" : "bg-destructive/5 text-destructive"
-                          )}>
-                            {hasServicePhotos ? (
-                              <CheckCircle className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4 shrink-0" />
-                            )}
-                            <div className="min-w-0">
-                              <p className="font-medium">Fotos Serviço</p>
-                              <p className="text-[10px] opacity-80">
-                                {hasServicePhotos ? `${record.servicePhotos.length} foto(s)` : 'Pendente'}
-                              </p>
-                            </div>
-                          </div>
-                          
-                          {/* Service Description */}
-                          <div className={cn(
-                            "flex items-center gap-2 p-2 rounded-lg text-xs col-span-2",
-                            hasServiceDescription ? "bg-success/5 text-success" : "bg-muted/50 text-muted-foreground"
-                          )}>
-                            {hasServiceDescription ? (
-                              <CheckCircle className="w-4 h-4 shrink-0" />
-                            ) : (
-                              <Clock className="w-4 h-4 shrink-0" />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p className="font-medium">Descrição do Serviço</p>
-                              {hasServiceDescription ? (
-                                <p className="text-[10px] opacity-80 truncate">
-                                  {record.servicesDescription.substring(0, 60)}{record.servicesDescription.length > 60 ? '...' : ''}
-                                </p>
-                              ) : (
-                                <p className="text-[10px] opacity-80">Não preenchida</p>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        
-                        {/* Critical Items Warning - Red */}
-                        {statusInfo.status === 'blocked' && statusInfo.criticalItems.length > 0 && (
-                          <div className="mt-2 p-2 rounded-md bg-destructive/10 text-destructive">
-                            <div className="flex items-start gap-2 text-xs">
-                              <Ban className="w-4 h-4 shrink-0 mt-0.5" />
-                              <div>
-                                <p className="font-semibold">Itens críticos pendentes</p>
-                                <ul className="mt-1 space-y-0.5">
-                                  {statusInfo.criticalItems.map((item, idx) => (
-                                    <li key={idx}>• {item}</li>
-                                  ))}
-                                </ul>
-                              </div>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </Link>
                   );
