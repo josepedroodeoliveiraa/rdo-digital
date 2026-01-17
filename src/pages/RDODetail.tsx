@@ -17,13 +17,16 @@ import {
 } from '@/lib/dailyRecordStatus';
 import { canCreateDailyLog, canValidateProject, getWorkTypeLabel } from '@/lib/permissions';
 import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
-import { RDOValidationStatus } from '@/types';
+import { ScaffoldValidationModal } from '@/components/rdo/ScaffoldValidationModal';
+import { RDOValidationStatus, ScaffoldValidationStatus } from '@/types';
 import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 import { useDailyRecords } from '@/hooks/useDailyRecords';
 
 export default function RDODetail() {
   const { id } = useParams();
   const [showValidationModal, setShowValidationModal] = useState(false);
+  const [showScaffoldModal, setShowScaffoldModal] = useState(false);
+  const [scaffoldValidation, setScaffoldValidation] = useState<typeof rdo.scaffoldValidation | undefined>(undefined);
   const [, forceUpdate] = useState({});
   
   // Use the daily records hook for automatic refresh
@@ -38,6 +41,13 @@ export default function RDODetail() {
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
 
+  // Initialize scaffold validation state from RDO
+  useEffect(() => {
+    if (rdo) {
+      setScaffoldValidation(rdo.scaffoldValidation);
+    }
+  }, [rdo?.scaffoldValidation]);
+
   if (!rdo) {
     return (
       <AppLayout title="RDO não encontrado">
@@ -51,7 +61,18 @@ export default function RDODetail() {
   const workTypeLabel = getWorkTypeLabel(rdo.workType);
   const createPermission = canCreateDailyLog(currentUser, rdo);
   const validatePermission = canValidateProject(currentUser, rdo);
-  const scaffoldStatus = getScaffoldStatusDisplay(rdo);
+  
+  // Use local state for scaffold status display
+  const currentScaffoldValidation = scaffoldValidation || rdo.scaffoldValidation;
+  const scaffoldStatus = currentScaffoldValidation 
+    ? getScaffoldStatusDisplay({ ...rdo, scaffoldValidation: currentScaffoldValidation })
+    : null;
+  
+  // Check if user can validate scaffold (supervisors/managers only)
+  const canValidateScaffold = currentUser.role === 'supervisor' || currentUser.role === 'manager';
+  
+  // Scaffold validation only applicable during execution
+  const isExecutionPhase = rdo.status === 'execution';
   
   // Check if project is already validated (locked)
   const isProjectLocked = !!rdo.validationStatus;
@@ -67,6 +88,42 @@ export default function RDODetail() {
     // In real app, this would update the RDO
     setShowValidationModal(false);
     // Show success feedback
+  };
+
+  const handleScaffoldValidationSubmit = (data: {
+    status: ScaffoldValidationStatus;
+    photo: string;
+    checklist: { structureAssembled: boolean; guardrails: boolean; toeBoards: boolean; safeAccess: boolean; };
+    rejectionReason?: string;
+  }) => {
+    console.log('Scaffold validation submitted:', data);
+    
+    // Update local state to reflect changes immediately
+    const now = new Date().toISOString();
+    const newValidation = {
+      status: data.status,
+      lastValidationDate: now,
+      lastValidatedBy: currentUser.id,
+      lastValidatedByName: currentUser.name,
+      onsiteValidationDate: data.status === 'onsite_approved' ? now : undefined,
+      onsiteValidatedBy: data.status === 'onsite_approved' ? currentUser.id : undefined,
+      onsiteValidatedByName: data.status === 'onsite_approved' ? currentUser.name : undefined,
+      rejectionReason: data.rejectionReason,
+    };
+    
+    setScaffoldValidation(newValidation);
+    
+    // In real app, this would update the RDO in database
+    // For now, also update the mock data for consistency
+    if (rdo.scaffoldValidation) {
+      Object.assign(rdo.scaffoldValidation, newValidation);
+    } else {
+      rdo.scaffoldValidation = newValidation;
+    }
+    
+    console.log('✅ Scaffold validation updated:', newValidation);
+    setShowScaffoldModal(false);
+    forceUpdate({});
   };
 
   return (
@@ -124,50 +181,59 @@ export default function RDODetail() {
             <p className="text-foreground">{rdo.contractObject}</p>
           </div>
 
-          {/* Scaffold Validation Status Card */}
-          {scaffoldStatus && (
+          {/* Scaffold Validation Status Card - Show during execution phase */}
+          {isExecutionPhase && (
             <div className={cn(
               "touch-card border-l-4",
-              scaffoldStatus.color === 'pending' && "border-l-muted-foreground bg-muted/30",
-              scaffoldStatus.color === 'warning' && "border-l-warning bg-warning/5",
-              scaffoldStatus.color === 'success' && "border-l-success bg-success/5",
-              scaffoldStatus.color === 'error' && "border-l-destructive bg-destructive/5"
+              !scaffoldStatus && "border-l-muted-foreground bg-muted/30",
+              scaffoldStatus?.color === 'pending' && "border-l-muted-foreground bg-muted/30",
+              scaffoldStatus?.color === 'warning' && "border-l-warning bg-warning/5",
+              scaffoldStatus?.color === 'success' && "border-l-success bg-success/5",
+              scaffoldStatus?.color === 'error' && "border-l-destructive bg-destructive/5"
             )}>
               <div className="flex items-start gap-3">
                 <div className={cn(
                   "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                  scaffoldStatus.color === 'pending' && "bg-muted text-muted-foreground",
-                  scaffoldStatus.color === 'warning' && "bg-warning/10 text-warning",
-                  scaffoldStatus.color === 'success' && "bg-success/10 text-success",
-                  scaffoldStatus.color === 'error' && "bg-destructive/10 text-destructive"
+                  !scaffoldStatus && "bg-muted text-muted-foreground",
+                  scaffoldStatus?.color === 'pending' && "bg-muted text-muted-foreground",
+                  scaffoldStatus?.color === 'warning' && "bg-warning/10 text-warning",
+                  scaffoldStatus?.color === 'success' && "bg-success/10 text-success",
+                  scaffoldStatus?.color === 'error' && "bg-destructive/10 text-destructive"
                 )}>
                   <Construction className="w-5 h-5" />
                 </div>
                 <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <h4 className="font-semibold text-foreground">Validação de Andaime</h4>
-                    <Badge 
-                      variant={scaffoldStatus.color === 'error' ? 'destructive' : scaffoldStatus.color === 'success' ? 'default' : 'secondary'}
-                      className={cn(
-                        "text-xs",
-                        scaffoldStatus.color === 'warning' && "bg-warning/20 text-warning border-warning/30"
-                      )}
-                    >
-                      {scaffoldStatus.icon === 'clock' && <Clock className="w-3 h-3 mr-1" />}
-                      {scaffoldStatus.icon === 'eye' && <Eye className="w-3 h-3 mr-1" />}
-                      {scaffoldStatus.icon === 'check' && <CheckCircle className="w-3 h-3 mr-1" />}
-                      {scaffoldStatus.icon === 'x' && <X className="w-3 h-3 mr-1" />}
-                      {scaffoldStatus.label}
-                    </Badge>
+                    {scaffoldStatus ? (
+                      <Badge 
+                        variant={scaffoldStatus.color === 'error' ? 'destructive' : scaffoldStatus.color === 'success' ? 'default' : 'secondary'}
+                        className={cn(
+                          "text-xs",
+                          scaffoldStatus.color === 'warning' && "bg-warning/20 text-warning border-warning/30"
+                        )}
+                      >
+                        {scaffoldStatus.icon === 'clock' && <Clock className="w-3 h-3 mr-1" />}
+                        {scaffoldStatus.icon === 'eye' && <Eye className="w-3 h-3 mr-1" />}
+                        {scaffoldStatus.icon === 'check' && <CheckCircle className="w-3 h-3 mr-1" />}
+                        {scaffoldStatus.icon === 'x' && <X className="w-3 h-3 mr-1" />}
+                        {scaffoldStatus.label}
+                      </Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-xs">
+                        <Clock className="w-3 h-3 mr-1" />
+                        Não Iniciada
+                      </Badge>
+                    )}
                   </div>
                   
-                  {scaffoldStatus.lastDate && (
+                  {scaffoldStatus?.lastDate && (
                     <p className="text-sm text-muted-foreground">
                       Última validação: {format(new Date(scaffoldStatus.lastDate), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                     </p>
                   )}
                   
-                  {scaffoldStatus.responsibleName && (
+                  {scaffoldStatus?.responsibleName && (
                     <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
                       <User className="w-3.5 h-3.5" />
                       Responsável: {scaffoldStatus.responsibleName}
@@ -175,16 +241,21 @@ export default function RDODetail() {
                   )}
                   
                   {/* Warning for rejected or pending */}
-                  {scaffoldStatus.status === 'rejected' && (
+                  {scaffoldStatus?.status === 'rejected' && (
                     <div className="mt-2 p-2 rounded bg-destructive/10 border border-destructive/20">
                       <p className="text-xs text-destructive font-medium flex items-center gap-1">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         Registros diários bloqueados até nova aprovação
                       </p>
+                      {currentScaffoldValidation?.rejectionReason && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Motivo: {currentScaffoldValidation.rejectionReason}
+                        </p>
+                      )}
                     </div>
                   )}
                   
-                  {scaffoldStatus.status === 'pending' && (
+                  {(!scaffoldStatus || scaffoldStatus.status === 'pending') && (
                     <div className="mt-2 p-2 rounded bg-muted border border-border">
                       <p className="text-xs text-muted-foreground font-medium flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5" />
@@ -193,12 +264,40 @@ export default function RDODetail() {
                     </div>
                   )}
                   
-                  {scaffoldStatus.status === 'visual_approved' && (
+                  {scaffoldStatus?.status === 'visual_approved' && (
                     <div className="mt-2 p-2 rounded bg-warning/10 border border-warning/20">
                       <p className="text-xs text-warning font-medium flex items-center gap-1">
                         <Eye className="w-3.5 h-3.5" />
                         Aprovação visual - sujeita a validação presencial
                       </p>
+                    </div>
+                  )}
+                  
+                  {scaffoldStatus?.status === 'onsite_approved' && (
+                    <div className="mt-2 p-2 rounded bg-success/10 border border-success/20">
+                      <p className="text-xs text-success font-medium flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5" />
+                        Trabalho em altura liberado
+                      </p>
+                    </div>
+                  )}
+                  
+                  {/* Action Button - Supervisors/Managers can validate */}
+                  {canValidateScaffold && !isProjectLocked && (
+                    <div className="mt-3">
+                      <Button
+                        variant={scaffoldStatus?.status === 'onsite_approved' ? 'outline' : 'accent'}
+                        size="sm"
+                        className="w-full"
+                        onClick={() => setShowScaffoldModal(true)}
+                      >
+                        <Construction className="w-4 h-4 mr-2" />
+                        {!scaffoldStatus || scaffoldStatus.status === 'pending' 
+                          ? 'Iniciar Validação de Andaime'
+                          : scaffoldStatus.status === 'rejected'
+                          ? 'Refazer Validação de Andaime'
+                          : 'Atualizar Validação'}
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -623,6 +722,15 @@ export default function RDODetail() {
         onSubmit={handleValidationSubmit}
         projectName={rdo.client}
         dailyRecordsCount={rdo.dailyRecords.length}
+      />
+      
+      {/* Scaffold Validation Modal */}
+      <ScaffoldValidationModal
+        isOpen={showScaffoldModal}
+        onClose={() => setShowScaffoldModal(false)}
+        onSubmit={handleScaffoldValidationSubmit}
+        currentStatus={currentScaffoldValidation?.status}
+        supervisorName={currentUser.name}
       />
     </AppLayout>
   );
