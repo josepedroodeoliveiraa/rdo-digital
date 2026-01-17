@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Shield
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -152,60 +152,118 @@ export default function RDODetail() {
                 )}
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {rdo.dailyRecords.map((record) => {
                   const statusInfo = getDailyRecordStatus(record);
                   const styles = getStatusStyles(statusInfo.status);
+                  
+                  // Individual compliance checks
+                  const hasCheckIn = !!record.checkIn;
+                  const hasEpiPhotos = record.epiPhotos.length > 0;
+                  const hasServicePhotos = record.servicePhotos.length > 0;
                   
                   return (
                     <Link
                       key={record.id}
                       to={`/rdos/${rdo.id}/records/${record.id}`}
                       className={cn(
-                        "touch-card flex items-center gap-3 border-l-4",
+                        "touch-card block border-l-4",
                         styles.borderColor
                       )}
                     >
-                      <div className={cn(
-                        "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
-                        styles.bgColor, styles.textColor
-                      )}>
-                        {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
-                        {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
-                        {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-foreground">
-                            {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
-                          </p>
-                          <Badge 
-                            variant="outline" 
-                            className={cn(
-                              "text-xs",
-                              styles.textColor, styles.borderColor
-                            )}
-                          >
-                            {styles.label}
-                          </Badge>
+                      {/* Header Row */}
+                      <div className="flex items-start gap-3">
+                        <div className={cn(
+                          "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                          styles.bgColor, styles.textColor
+                        )}>
+                          {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
+                          {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
+                          {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
                         </div>
-                        <p className="text-sm text-muted-foreground">
-                          {record.checkIn ? `Check-in: ${record.checkIn.time}` : 'Sem check-in'} 
-                          {record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}
-                        </p>
-                        {statusInfo.status === 'blocked' && statusInfo.missingItems.length > 0 && (
-                          <div className="flex items-center gap-1 mt-1 text-xs text-destructive">
-                            <Shield className="w-3 h-3" />
-                            <span>{statusInfo.missingItems[0]}</span>
-                            {statusInfo.missingItems.length > 1 && (
-                              <span className="text-muted-foreground">
-                                +{statusInfo.missingItems.length - 1} mais
-                              </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-foreground">
+                              {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+                            </p>
+                            <Badge 
+                              variant="outline" 
+                              className={cn(
+                                "text-xs",
+                                styles.textColor, styles.borderColor
+                              )}
+                            >
+                              {styles.label}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {record.checkIn ? `Check-in: ${record.checkIn.time}` : 'Sem check-in'} 
+                            {record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}
+                          </p>
+                        </div>
+                        <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-2" />
+                      </div>
+                      
+                      {/* Compliance Indicators */}
+                      <div className="mt-3 pt-3 border-t border-border/50">
+                        <div className="flex items-center gap-4 flex-wrap">
+                          {/* Check-in Indicator */}
+                          <div className={cn(
+                            "flex items-center gap-1.5 text-xs font-medium",
+                            hasCheckIn ? "text-success" : "text-destructive"
+                          )}>
+                            {hasCheckIn ? (
+                              <CheckCircle className="w-4 h-4" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4" />
                             )}
+                            <span>Check-in</span>
+                          </div>
+                          
+                          {/* EPI Photos Indicator */}
+                          <div className={cn(
+                            "flex items-center gap-1.5 text-xs font-medium",
+                            hasEpiPhotos ? "text-success" : "text-destructive"
+                          )}>
+                            {hasEpiPhotos ? (
+                              <CheckCircle className="w-4 h-4" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4" />
+                            )}
+                            <span>EPI ({record.epiPhotos.length})</span>
+                          </div>
+                          
+                          {/* Service Photos Indicator */}
+                          <div className={cn(
+                            "flex items-center gap-1.5 text-xs font-medium",
+                            hasServicePhotos ? "text-success" : "text-destructive"
+                          )}>
+                            {hasServicePhotos ? (
+                              <CheckCircle className="w-4 h-4" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4" />
+                            )}
+                            <span>Serviço ({record.servicePhotos.length})</span>
+                          </div>
+                        </div>
+                        
+                        {/* Missing Items Warning */}
+                        {statusInfo.status === 'blocked' && (
+                          <div className="mt-2 p-2 rounded-md bg-destructive/10 text-destructive">
+                            <div className="flex items-start gap-2 text-xs">
+                              <Ban className="w-4 h-4 shrink-0 mt-0.5" />
+                              <div>
+                                <p className="font-semibold">Registro bloqueado</p>
+                                <ul className="mt-1 space-y-0.5">
+                                  {statusInfo.missingItems.map((item, idx) => (
+                                    <li key={idx}>• {item}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            </div>
                           </div>
                         )}
                       </div>
-                      <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
                     </Link>
                   );
                 })}
