@@ -346,8 +346,10 @@ export default function RDODetail() {
                 )}
               </div>
               {!isProjectLocked && (rdo.status === 'execution' || rdo.status === 'pending') && (() => {
+                // todayRecord is from hook - properly checks if record exists for TODAY's date
+                // Previous records from other dates do NOT block creation of today's record
                 if (todayRecord) {
-                  // Today's record exists - open it instead
+                  // Today's record exists - show button to open it
                   return (
                     <Link to={`/rdos/${rdo.id}/daily-record/${todayRecord.id}`}>
                       <Button variant="outline" size="sm">
@@ -358,7 +360,7 @@ export default function RDODetail() {
                   );
                 }
                 
-                // Check permissions for creating
+                // Check permissions for creating (role-based only, never check-in based)
                 if (!createPermission.allowed) {
                   return (
                     <Button variant="outline" size="sm" disabled className="opacity-50">
@@ -368,12 +370,12 @@ export default function RDODetail() {
                   );
                 }
                 
-                // No record for today - allow creation
+                // No record for TODAY - always allow creation (previous date records don't block)
                 return (
                   <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" size="sm">
                       <Plus className="w-4 h-4 mr-1" />
-                      Registro Diário (Hoje)
+                      Novo Registro (Hoje)
                     </Button>
                   </Link>
                 );
