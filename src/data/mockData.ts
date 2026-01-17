@@ -336,6 +336,15 @@ export const mockAlerts: Alert[] = [
     createdAt: '2024-01-17T18:00:00',
     acknowledged: false,
   },
+  {
+    id: 'alert-4',
+    rdoId: 'rdo-1',
+    type: 'no_checkin',
+    message: 'Registro diário sem check-in',
+    severity: 'warning', // Warning, not critical - missing check-in is non-blocking
+    createdAt: '2024-01-17T09:00:00',
+    acknowledged: false,
+  },
 ];
 
 export const pipelineLabels: Record<PipelineStatus, string> = {

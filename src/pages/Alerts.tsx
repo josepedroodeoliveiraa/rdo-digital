@@ -53,7 +53,7 @@ function getAlertAction(alert: Alert, rdo: RDO | undefined): {
         label: 'Fazer Check-in',
         icon: MapPin,
         to: `/checkin?rdoId=${rdo.id}`,
-        variant: 'accent',
+        variant: 'warning', // Warning variant for non-critical check-in
       };
     case 'no_epi_photos':
       return {
