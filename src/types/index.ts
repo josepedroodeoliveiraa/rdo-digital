@@ -26,24 +26,43 @@ export type RequestStatus =
 export type RDOValidationStatus = 'approved' | 'approved_with_remarks' | 'rejected';
 
 // Scaffold validation status at project level
+// Status flow: pending → approved OR pending → rejected
 export type ScaffoldValidationStatus = 
-  | 'pending'           // No validation yet
-  | 'visual_approved'   // Approved via visual validation in daily log
-  | 'onsite_approved'   // Approved by supervisor during site visit
-  | 'rejected';         // Rejected (visual or onsite)
+  | 'pending'           // Initial status - no validation yet
+  | 'approved'          // Approved by supervisor
+  | 'rejected';         // Rejected by supervisor
+
+export interface ScaffoldValidationHistory {
+  status: ScaffoldValidationStatus;
+  responsibleId: string;
+  responsibleName: string;
+  date: string;          // ISO date string
+  time: string;          // HH:mm format
+  photo?: string;
+  checklist?: {
+    structureAssembled: boolean;
+    guardrails: boolean;
+    toeBoards: boolean;
+    safeAccess: boolean;
+  };
+  rejectionReason?: string;
+}
 
 export interface ScaffoldValidation {
   status: ScaffoldValidationStatus;
-  lastValidationDate?: string;
-  lastValidatedBy?: string;         // Supervisor ID
-  lastValidatedByName?: string;     // Supervisor name for display
-  visualApprovalDate?: string;
-  visualApprovedBy?: string;
-  onsiteValidationDate?: string;
-  onsiteValidatedBy?: string;
-  onsiteValidatedByName?: string;
+  responsibleId: string;          // Current responsible user ID
+  responsibleName: string;        // Current responsible user name
+  lastValidationDate: string;     // ISO date of last status change
+  lastValidationTime: string;     // HH:mm of last status change
   rejectionReason?: string;
-  overriddenByOnsite?: boolean;     // True if onsite validation overrode visual
+  photo?: string;
+  checklist?: {
+    structureAssembled: boolean;
+    guardrails: boolean;
+    toeBoards: boolean;
+    safeAccess: boolean;
+  };
+  history: ScaffoldValidationHistory[];  // All status transitions
 }
 
 export interface User {

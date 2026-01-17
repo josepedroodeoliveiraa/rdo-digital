@@ -18,7 +18,7 @@ import {
 import { canCreateDailyLog, canValidateProject, canValidateScaffold, getWorkTypeLabel } from '@/lib/permissions';
 import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
 import { ScaffoldValidationModal } from '@/components/rdo/ScaffoldValidationModal';
-import { RDOValidationStatus, ScaffoldValidationStatus } from '@/types';
+import { RDOValidationStatus, ScaffoldValidationStatus, ScaffoldValidation } from '@/types';
 import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 import { useDailyRecords } from '@/hooks/useDailyRecords';
 
@@ -98,28 +98,41 @@ export default function RDODetail() {
   }) => {
     console.log('Scaffold validation submitted:', data);
     
-    // Update local state to reflect changes immediately
-    const now = new Date().toISOString();
-    const newValidation = {
+    // Get current date and time
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    
+    // Create history entry
+    const historyEntry = {
       status: data.status,
-      lastValidationDate: now,
-      lastValidatedBy: currentUser.id,
-      lastValidatedByName: currentUser.name,
-      onsiteValidationDate: data.status === 'onsite_approved' ? now : undefined,
-      onsiteValidatedBy: data.status === 'onsite_approved' ? currentUser.id : undefined,
-      onsiteValidatedByName: data.status === 'onsite_approved' ? currentUser.name : undefined,
+      responsibleId: currentUser.id,
+      responsibleName: currentUser.name,
+      date: dateStr,
+      time: timeStr,
+      photo: data.photo,
+      checklist: data.checklist,
       rejectionReason: data.rejectionReason,
+    };
+    
+    // Build new validation object
+    const newValidation: ScaffoldValidation = {
+      status: data.status,
+      responsibleId: currentUser.id,
+      responsibleName: currentUser.name,
+      lastValidationDate: dateStr,
+      lastValidationTime: timeStr,
+      photo: data.photo,
+      checklist: data.checklist,
+      rejectionReason: data.rejectionReason,
+      history: [...(scaffoldValidation?.history || []), historyEntry],
     };
     
     setScaffoldValidation(newValidation);
     
     // In real app, this would update the RDO in database
     // For now, also update the mock data for consistency
-    if (rdo.scaffoldValidation) {
-      Object.assign(rdo.scaffoldValidation, newValidation);
-    } else {
-      rdo.scaffoldValidation = newValidation;
-    }
+    rdo.scaffoldValidation = newValidation;
     
     console.log('✅ Scaffold validation updated:', newValidation);
     setShowScaffoldModal(false);
@@ -214,7 +227,6 @@ export default function RDODetail() {
                         )}
                       >
                         {scaffoldStatus.icon === 'clock' && <Clock className="w-3 h-3 mr-1" />}
-                        {scaffoldStatus.icon === 'eye' && <Eye className="w-3 h-3 mr-1" />}
                         {scaffoldStatus.icon === 'check' && <CheckCircle className="w-3 h-3 mr-1" />}
                         {scaffoldStatus.icon === 'x' && <X className="w-3 h-3 mr-1" />}
                         {scaffoldStatus.label}
@@ -264,16 +276,7 @@ export default function RDODetail() {
                     </div>
                   )}
                   
-                  {scaffoldStatus?.status === 'visual_approved' && (
-                    <div className="mt-2 p-2 rounded bg-warning/10 border border-warning/20">
-                      <p className="text-xs text-warning font-medium flex items-center gap-1">
-                        <Eye className="w-3.5 h-3.5" />
-                        Aprovação visual - sujeita a validação presencial
-                      </p>
-                    </div>
-                  )}
-                  
-                  {scaffoldStatus?.status === 'onsite_approved' && (
+                  {scaffoldStatus?.status === 'approved' && (
                     <div className="mt-2 p-2 rounded bg-success/10 border border-success/20">
                       <p className="text-xs text-success font-medium flex items-center gap-1">
                         <CheckCircle className="w-3.5 h-3.5" />
@@ -286,7 +289,7 @@ export default function RDODetail() {
                   {scaffoldPermission.allowed && !isProjectLocked && (
                     <div className="mt-3">
                       <Button
-                        variant={scaffoldStatus?.status === 'onsite_approved' ? 'outline' : 'accent'}
+                        variant={scaffoldStatus?.status === 'approved' ? 'outline' : 'accent'}
                         size="sm"
                         className="w-full"
                         onClick={() => setShowScaffoldModal(true)}

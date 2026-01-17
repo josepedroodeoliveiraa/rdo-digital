@@ -4,8 +4,9 @@ export interface ScaffoldStatusDisplay {
   status: ScaffoldValidationStatus;
   label: string;
   color: 'pending' | 'warning' | 'success' | 'error';
-  icon: 'clock' | 'eye' | 'check' | 'x';
+  icon: 'clock' | 'check' | 'x';
   lastDate?: string;
+  lastTime?: string;
   responsibleName?: string;
 }
 
@@ -18,7 +19,8 @@ export function getScaffoldStatusDisplay(rdo: RDO): ScaffoldStatusDisplay | null
 
   const baseInfo = {
     lastDate: validation.lastValidationDate,
-    responsibleName: validation.lastValidatedByName,
+    lastTime: validation.lastValidationTime,
+    responsibleName: validation.responsibleName,
   };
 
   switch (validation.status) {
@@ -30,25 +32,13 @@ export function getScaffoldStatusDisplay(rdo: RDO): ScaffoldStatusDisplay | null
         color: 'pending',
         icon: 'clock',
       };
-    case 'visual_approved':
+    case 'approved':
       return {
         ...baseInfo,
-        status: 'visual_approved',
-        label: 'Aprovado Visualmente',
-        color: 'warning',
-        icon: 'eye',
-        lastDate: validation.visualApprovalDate,
-        responsibleName: validation.visualApprovedBy,
-      };
-    case 'onsite_approved':
-      return {
-        ...baseInfo,
-        status: 'onsite_approved',
-        label: 'Aprovado Presencialmente',
+        status: 'approved',
+        label: 'Aprovado',
         color: 'success',
         icon: 'check',
-        lastDate: validation.onsiteValidationDate,
-        responsibleName: validation.onsiteValidatedByName,
       };
     case 'rejected':
       return {
@@ -67,9 +57,7 @@ export function getScaffoldStatusColor(status: ScaffoldValidationStatus): string
   switch (status) {
     case 'pending':
       return 'text-muted-foreground bg-muted/50 border-muted';
-    case 'visual_approved':
-      return 'text-warning bg-warning/10 border-warning/30';
-    case 'onsite_approved':
+    case 'approved':
       return 'text-success bg-success/10 border-success/30';
     case 'rejected':
       return 'text-destructive bg-destructive/10 border-destructive/30';
@@ -82,13 +70,19 @@ export function getScaffoldBadgeVariant(status: ScaffoldValidationStatus): 'defa
   switch (status) {
     case 'pending':
       return 'secondary';
-    case 'visual_approved':
-      return 'outline';
-    case 'onsite_approved':
+    case 'approved':
       return 'default';
     case 'rejected':
       return 'destructive';
     default:
       return 'secondary';
   }
+}
+
+/**
+ * Check if scaffold status blocks work at height
+ */
+export function isScaffoldBlocking(status: ScaffoldValidationStatus | undefined): boolean {
+  if (!status) return true; // No validation = pending = blocked
+  return status === 'pending' || status === 'rejected';
 }

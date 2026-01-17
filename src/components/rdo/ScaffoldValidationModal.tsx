@@ -123,7 +123,7 @@ export function ScaffoldValidationModal({
     setIsSubmitting(true);
     
     const status: ScaffoldValidationStatus = approval === 'approved' 
-      ? 'onsite_approved' 
+      ? 'approved' 
       : 'rejected';
     
     onSubmit({
