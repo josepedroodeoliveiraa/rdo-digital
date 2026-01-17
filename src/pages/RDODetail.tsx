@@ -460,15 +460,18 @@ export default function RDODetail() {
                             <p className="font-semibold text-foreground">
                               {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
                             </p>
-                            <Badge 
-                              variant="outline" 
-                              className={cn(
-                                "text-xs",
-                                styles.textColor, styles.borderColor
-                              )}
-                            >
-                              {styles.label}
-                            </Badge>
+                            {/* Only show status badge for critical/complete statuses, not for warning (missing check-in only) */}
+                            {statusInfo.status !== 'warning' && (
+                              <Badge 
+                                variant="outline" 
+                                className={cn(
+                                  "text-xs",
+                                  styles.textColor, styles.borderColor
+                                )}
+                              >
+                                {styles.label}
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {record.checkIn 
@@ -481,15 +484,7 @@ export default function RDODetail() {
                         <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-2" />
                       </div>
                       
-                      {/* Consolidated Missing Check-in Warning */}
-                      {!hasCheckIn && (
-                        <div className="mt-2 p-2 rounded-md bg-warning/10 border border-warning/20">
-                          <p className="text-xs text-warning font-medium flex items-center gap-1.5">
-                            <AlertTriangle className="w-3.5 h-3.5" />
-                            Registro diário criado sem check-in
-                          </p>
-                        </div>
-                      )}
+                      {/* Missing check-in warning removed - only show critical/compliance alerts, not administrative warnings */}
                       
                       {/* Content Summary - All sections visible */}
                       <div className="mt-3 pt-3 border-t border-border/50">
