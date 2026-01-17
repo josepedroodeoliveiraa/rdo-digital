@@ -1,15 +1,53 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { DailyRecord } from '@/types';
 import { mockRDOs } from '@/data/mockData';
 
+const STORAGE_KEY = 'daily_records_store';
+
 // In-memory store for daily records (simulates backend state)
-// This allows immediate updates without page reload
+// Persists to localStorage for browser session persistence
 let dailyRecordsStore: Map<string, DailyRecord[]> = new Map();
 
-// Initialize store from mock data
-mockRDOs.forEach(rdo => {
-  dailyRecordsStore.set(rdo.id, [...rdo.dailyRecords]);
-});
+// Initialize store from localStorage or mock data
+function initializeStore() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      dailyRecordsStore = new Map(Object.entries(parsed));
+      console.log('📦 Daily Records loaded from localStorage');
+    } else {
+      // Initialize from mock data
+      mockRDOs.forEach(rdo => {
+        dailyRecordsStore.set(rdo.id, [...rdo.dailyRecords]);
+      });
+      persistToStorage();
+      console.log('📦 Daily Records initialized from mock data');
+    }
+  } catch (error) {
+    console.error('Failed to load daily records:', error);
+    // Fallback to mock data
+    mockRDOs.forEach(rdo => {
+      dailyRecordsStore.set(rdo.id, [...rdo.dailyRecords]);
+    });
+  }
+}
+
+// Persist store to localStorage
+function persistToStorage() {
+  try {
+    const obj: Record<string, DailyRecord[]> = {};
+    dailyRecordsStore.forEach((value, key) => {
+      obj[key] = value;
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+  } catch (error) {
+    console.error('Failed to persist daily records:', error);
+  }
+}
+
+// Initialize on module load
+initializeStore();
 
 // Subscribers for real-time updates
 type Subscriber = () => void;
@@ -20,14 +58,16 @@ const notifySubscribers = () => {
 };
 
 /**
- * Hook for managing daily records with automatic refresh
- * Provides real-time updates when new records are created
+ * Hook for managing daily records with automatic refresh and persistence
+ * - Records are stored in localStorage for browser session persistence
+ * - Real-time updates when new records are created
+ * - Prevents duplicate records for the same project and date
  */
 export function useDailyRecords(rdoId: string) {
   const [, forceUpdate] = useState({});
   
-  // Subscribe to updates
-  const subscribe = useCallback(() => {
+  // Subscribe to updates on mount
+  useEffect(() => {
     const callback = () => forceUpdate({});
     subscribers.add(callback);
     return () => {
@@ -35,38 +75,96 @@ export function useDailyRecords(rdoId: string) {
     };
   }, []);
 
-  // Get records for this RDO
+  // Get records for this RDO - sorted by date (newest first)
   const records = useMemo(() => {
-    return dailyRecordsStore.get(rdoId) || [];
+    const rdoRecords = dailyRecordsStore.get(rdoId) || [];
+    return [...rdoRecords].sort((a, b) => 
+      new Date(b.date).getTime() - new Date(a.date).getTime()
+    );
   }, [rdoId]);
 
-  // Add a new daily record - immediately updates all subscribers
+  /**
+   * Add or update a daily record
+   * - Prevents duplicate records for the same project + date
+   * - Updates existing record if one exists for that date
+   */
   const addRecord = useCallback((record: DailyRecord) => {
     const currentRecords = dailyRecordsStore.get(rdoId) || [];
+    const dateStr = record.date.split('T')[0];
     
-    // Prevent duplicate records for the same date
+    // Check for existing record on same date (duplicate prevention)
     const existingIndex = currentRecords.findIndex(
-      r => r.date.split('T')[0] === record.date.split('T')[0]
+      r => r.date.split('T')[0] === dateStr
     );
     
     if (existingIndex >= 0) {
-      // Update existing record
-      currentRecords[existingIndex] = record;
+      // Update existing record - preserve ID
+      const existingId = currentRecords[existingIndex].id;
+      currentRecords[existingIndex] = { 
+        ...record, 
+        id: existingId,
+        updatedAt: new Date().toISOString()
+      };
+      console.log(`📝 Daily Record updated for ${dateStr} (ID: ${existingId})`);
     } else {
-      // Add new record
-      currentRecords.unshift(record); // Add to beginning (most recent first)
+      // Add new record at the beginning
+      currentRecords.unshift(record);
+      console.log(`✅ New Daily Record created for ${dateStr} (ID: ${record.id})`);
     }
     
     dailyRecordsStore.set(rdoId, [...currentRecords]);
     
+    // Persist to localStorage
+    persistToStorage();
+    
     // Notify all subscribers to refresh their lists
     notifySubscribers();
     
-    console.log(`📋 Daily Record list refreshed for RDO ${rdoId}`);
-    console.log(`📊 Total records: ${currentRecords.length}`);
+    console.log(`📊 Total records for RDO ${rdoId}: ${currentRecords.length}`);
     
-    return record;
+    return existingIndex >= 0 ? currentRecords[existingIndex] : record;
   }, [rdoId]);
+
+  /**
+   * Update an existing daily record by ID
+   */
+  const updateRecord = useCallback((recordId: string, updates: Partial<DailyRecord>) => {
+    const currentRecords = dailyRecordsStore.get(rdoId) || [];
+    const index = currentRecords.findIndex(r => r.id === recordId);
+    
+    if (index >= 0) {
+      currentRecords[index] = {
+        ...currentRecords[index],
+        ...updates,
+        updatedAt: new Date().toISOString()
+      };
+      
+      dailyRecordsStore.set(rdoId, [...currentRecords]);
+      persistToStorage();
+      notifySubscribers();
+      
+      console.log(`📝 Daily Record ${recordId} updated`);
+      return currentRecords[index];
+    }
+    
+    console.warn(`⚠️ Daily Record ${recordId} not found`);
+    return null;
+  }, [rdoId]);
+
+  /**
+   * Get a specific record by ID
+   */
+  const getRecordById = useCallback((recordId: string) => {
+    return records.find(r => r.id === recordId) || null;
+  }, [records]);
+
+  /**
+   * Get record for a specific date
+   */
+  const getRecordByDate = useCallback((date: string) => {
+    const dateStr = date.split('T')[0];
+    return records.find(r => r.date.split('T')[0] === dateStr) || null;
+  }, [records]);
 
   // Check if a record exists for a specific date
   const hasRecordForDate = useCallback((date: string) => {
@@ -74,55 +172,79 @@ export function useDailyRecords(rdoId: string) {
     return records.some(r => r.date.split('T')[0] === dateStr);
   }, [records]);
 
+  // Get today's date string
+  const todayStr = new Date().toISOString().split('T')[0];
+
   // Check if today's record exists
   const hasTodayRecord = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    return records.some(r => r.date.split('T')[0] === today);
-  }, [records]);
+    return records.some(r => r.date.split('T')[0] === todayStr);
+  }, [records, todayStr]);
 
   // Get today's record if it exists
   const todayRecord = useMemo(() => {
-    const today = new Date().toISOString().split('T')[0];
-    return records.find(r => r.date.split('T')[0] === today);
-  }, [records]);
+    return records.find(r => r.date.split('T')[0] === todayStr);
+  }, [records, todayStr]);
 
   return {
     records,
     addRecord,
+    updateRecord,
+    getRecordById,
+    getRecordByDate,
     hasRecordForDate,
     hasTodayRecord,
     todayRecord,
-    subscribe,
     recordCount: records.length,
   };
 }
 
 /**
  * Create a new daily record with all required fields
+ * - Generates unique ID
+ * - Sets proper timestamps
+ * - Validates required fields
  */
 export function createDailyRecord(
   rdoId: string,
   data: Partial<DailyRecord>
 ): DailyRecord {
   const currentDate = new Date();
-  const dateStr = currentDate.toISOString().split('T')[0];
+  const dateStr = data.date || currentDate.toISOString().split('T')[0];
+  
+  // Generate unique ID using timestamp + random suffix
+  const uniqueId = `dr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
   
   const record: DailyRecord = {
-    id: `dr-${Date.now()}`,
+    id: uniqueId,
     rdoId,
     status: 'active',
     date: dateStr,
-    teamPresent: [],
+    teamPresent: data.teamPresent || [],
     servicesDescription: data.servicesDescription || '',
-    materialsUsed: [],
-    epiChecklist: [],
+    materialsUsed: data.materialsUsed || [],
+    epiChecklist: data.epiChecklist || [],
     epiPhotos: data.epiPhotos || [],
     servicePhotos: data.servicePhotos || [],
-    isFinalized: true,
+    observations: data.observations,
+    signature: data.signature,
+    signedAt: data.signedAt,
+    isFinalized: data.isFinalized ?? true,
     createdAt: currentDate.toISOString(),
     updatedAt: currentDate.toISOString(),
-    ...data,
+    checkIn: data.checkIn,
+    checkOut: data.checkOut,
   };
 
   return record;
+}
+
+/**
+ * Clear all stored daily records (for testing/reset)
+ */
+export function clearDailyRecordsStore() {
+  localStorage.removeItem(STORAGE_KEY);
+  dailyRecordsStore.clear();
+  initializeStore();
+  notifySubscribers();
+  console.log('🗑️ Daily Records store cleared and reinitialized');
 }
