@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   MapPin, Camera, CheckCircle, XCircle, Loader2, 
   RefreshCw, Navigation, AlertTriangle, ClipboardCheck, Eye,
-  HardHat, Glasses, Shield, ImagePlus, Trash2, Construction
+  HardHat, Glasses, Shield, ImagePlus, Trash2, Construction,
+  PenLine, Bell
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ const VALID_RADIUS_METERS = 100;
 type VisitPurpose = 'routine' | 'inspection' | 'issue_resolution' | 'client_meeting' | 'other';
 type PPECompliance = 'compliant' | 'non_compliant' | '';
 type ScaffoldCompliance = 'compliant' | 'non_compliant' | 'not_applicable' | '';
+type OverallVisitStatus = 'compliant' | 'with_remarks' | 'non_compliant' | '';
 
 interface PPEChecklist {
   helmet: boolean;
@@ -111,6 +113,13 @@ export default function SiteVisit() {
   const [showScaffoldCamera, setShowScaffoldCamera] = useState(false);
   const scaffoldVideoRef = useRef<HTMLVideoElement>(null);
   const scaffoldStreamRef = useRef<MediaStream | null>(null);
+
+  // Final Visit Status
+  const [overallStatus, setOverallStatus] = useState<OverallVisitStatus>('');
+  const [finalObservations, setFinalObservations] = useState('');
+  const [supervisorSignature, setSupervisorSignature] = useState('');
+  const [signatureConfirmed, setSignatureConfirmed] = useState(false);
+  const [alertsGenerated, setAlertsGenerated] = useState<string[]>([]);
 
   const { 
     latitude, longitude, accuracy, error: geoError, loading: geoLoading, refresh: refreshLocation 
@@ -280,7 +289,32 @@ export default function SiteVisit() {
     return scaffoldCompliance === 'compliant' ? 'compliant' : 'non_compliant';
   };
 
+  // Generate alerts for non-compliant items
+  const generateAlerts = (): string[] => {
+    const alerts: string[] = [];
+    if (getPpeStatus() === 'non_compliant') {
+      alerts.push('EPI Não Conforme - Equipe sem equipamentos de proteção adequados');
+    }
+    if (getScaffoldStatus() === 'non_compliant') {
+      alerts.push('Andaime Não Conforme - Verificação de segurança reprovada');
+    }
+    return alerts;
+  };
+
+  // Check if visit can be finalized
+  const canFinalizeVisit = (): boolean => {
+    return !!(overallStatus && supervisorSignature.trim() && signatureConfirmed);
+  };
+
   const handleConfirmVisit = () => {
+    const alerts = generateAlerts();
+    setAlertsGenerated(alerts);
+    
+    // Log alerts to console (would be sent to backend in production)
+    if (alerts.length > 0) {
+      console.log('🚨 ALERTAS GERADOS:', alerts);
+    }
+
     console.log('Site visit confirmed:', {
       rdoId: selectedRDO?.id,
       supervisorId: currentUser.id,
@@ -301,6 +335,11 @@ export default function SiteVisit() {
         photo: scaffoldPhoto ? 'captured' : null,
         classification: scaffoldCompliance,
       },
+      overallStatus,
+      finalObservations,
+      supervisorSignature,
+      signatureTimestamp: new Date().toISOString(),
+      alertsGenerated: alerts,
       ...checkInData,
     });
     navigate(`/rdos/${selectedRDO?.id}`);
@@ -1094,19 +1133,133 @@ export default function SiteVisit() {
 
             {/* Observations Preview */}
             <div className="touch-card mb-4">
-              <p className="text-sm text-muted-foreground mb-1">Observações:</p>
+              <p className="text-sm text-muted-foreground mb-1">Observações do Campo:</p>
               <p className="text-foreground">{observations}</p>
+            </div>
+
+            {/* Pending Alerts Warning */}
+            {(getPpeStatus() === 'non_compliant' || getScaffoldStatus() === 'non_compliant') && (
+              <div className="touch-card mb-4 border-l-4 border-l-destructive bg-destructive/5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Bell className="w-5 h-5 text-destructive" />
+                  <span className="font-semibold text-destructive">Alertas Pendentes</span>
+                </div>
+                <div className="space-y-1 text-sm">
+                  {getPpeStatus() === 'non_compliant' && (
+                    <p className="text-destructive">• EPI Não Conforme - Alerta será gerado</p>
+                  )}
+                  {getScaffoldStatus() === 'non_compliant' && (
+                    <p className="text-destructive">• Andaime Não Conforme - Alerta será gerado</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Overall Visit Status */}
+            <div className="touch-card mb-4 border-l-4 border-l-primary">
+              <div className="flex items-center gap-2 mb-3">
+                <ClipboardCheck className="w-5 h-5 text-primary" />
+                <span className="font-semibold">Status Final da Visita *</span>
+              </div>
+              
+              <div className="space-y-3">
+                <Select value={overallStatus} onValueChange={(v) => setOverallStatus(v as OverallVisitStatus)}>
+                  <SelectTrigger className={cn(
+                    overallStatus === 'compliant' && "border-success text-success",
+                    overallStatus === 'with_remarks' && "border-warning text-warning",
+                    overallStatus === 'non_compliant' && "border-destructive text-destructive"
+                  )}>
+                    <SelectValue placeholder="Selecione o status final" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="compliant">
+                      <span className="flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4 text-success" />
+                        Conforme
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="with_remarks">
+                      <span className="flex items-center gap-2">
+                        <AlertTriangle className="w-4 h-4 text-warning" />
+                        Com Ressalvas
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="non_compliant">
+                      <span className="flex items-center gap-2">
+                        <XCircle className="w-4 h-4 text-destructive" />
+                        Não Conforme
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {/* Optional Final Observations */}
+                <div className="space-y-2">
+                  <Label className="text-sm text-muted-foreground">Observações Finais (opcional)</Label>
+                  <Textarea
+                    placeholder="Comentários adicionais sobre a visita..."
+                    value={finalObservations}
+                    onChange={(e) => setFinalObservations(e.target.value)}
+                    className="min-h-[60px]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Supervisor Digital Signature */}
+            <div className="touch-card mb-4 border-l-4 border-l-info">
+              <div className="flex items-center gap-2 mb-3">
+                <PenLine className="w-5 h-5 text-info" />
+                <span className="font-semibold">Assinatura Digital *</span>
+              </div>
+              
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label>Nome Completo do Supervisor</Label>
+                  <input
+                    type="text"
+                    value={supervisorSignature}
+                    onChange={(e) => setSupervisorSignature(e.target.value)}
+                    placeholder="Digite seu nome completo"
+                    className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground"
+                  />
+                </div>
+                
+                <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
+                  <Checkbox
+                    id="signatureConfirm"
+                    checked={signatureConfirmed}
+                    onCheckedChange={(checked) => setSignatureConfirmed(checked as boolean)}
+                  />
+                  <Label htmlFor="signatureConfirm" className="cursor-pointer text-sm leading-relaxed">
+                    Confirmo que todas as informações prestadas neste relatório são verdadeiras e 
+                    assumo responsabilidade pela veracidade dos dados registrados.
+                  </Label>
+                </div>
+
+                {supervisorSignature && signatureConfirmed && (
+                  <div className="p-3 rounded-lg bg-success/10 border border-success/20">
+                    <p className="text-sm text-success font-medium">
+                      ✓ Assinado digitalmente por: {supervisorSignature}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {new Date().toLocaleString('pt-BR')}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="mt-auto space-y-3">
               <Button 
-                variant="accent" 
+                variant="default" 
                 className="w-full" 
                 size="lg"
+                disabled={!canFinalizeVisit()}
                 onClick={handleConfirmVisit}
               >
                 <CheckCircle className="w-5 h-5 mr-2" />
-                Confirmar Visita
+                Finalizar e Assinar Visita
               </Button>
               <Button 
                 variant="outline" 
