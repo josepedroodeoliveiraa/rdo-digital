@@ -1,15 +1,23 @@
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, MapPin, Clock } from 'lucide-react';
+import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
+import { ArrowLeft, AlertTriangle, MapPin, Clock, Calendar } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { mockRDOs } from '@/data/mockData';
-import { format } from 'date-fns';
+import { format, isToday, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 export default function DailyRecordNew() {
   const { id } = useParams();
   const navigate = useNavigate();
   const rdo = mockRDOs.find(r => r.id === id);
+  
+  // Check if a daily record already exists for today
+  const todayRecord = rdo?.dailyRecords.find(record => isToday(parseISO(record.date)));
+  
+  // If today's record exists, redirect to it
+  if (rdo && todayRecord) {
+    return <Navigate to={`/rdos/${rdo.id}/records/${todayRecord.id}`} replace />;
+  }
 
   // If no project context, show warning
   if (!rdo) {
