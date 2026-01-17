@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { Package, Wrench, Plus, Clock, CheckCircle, XCircle, ChevronRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Package, Wrench, Plus, Clock, CheckCircle, XCircle, ChevronRight, AlertTriangle, FileText } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Request, RequestStatus } from '@/types';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { mockRDOs, currentUser } from '@/data/mockData';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
 
 const mockRequests: Request[] = [
   {
@@ -63,6 +67,9 @@ type FilterStatus = RequestStatus | 'all';
 
 export default function Requests() {
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
+  const [showContextWarning, setShowContextWarning] = useState(false);
+  
+  const isLeader = currentUser.role === 'leader';
 
   const filteredRequests = mockRequests.filter(
     req => statusFilter === 'all' || req.status === statusFilter
@@ -77,9 +84,54 @@ export default function Requests() {
     { value: 'completed', label: 'Atendidas' },
   ];
 
+  // Get RDO and Daily Record info for each request
+  const getRequestContext = (request: Request) => {
+    const rdo = mockRDOs.find(r => r.id === request.rdoId);
+    const dailyRecord = rdo?.dailyRecords.find(dr => dr.id === request.dailyRecordId);
+    return { rdo, dailyRecord };
+  };
+
+  const handleFABClick = () => {
+    if (isLeader) {
+      setShowContextWarning(true);
+    }
+  };
+
   return (
     <AppLayout title="Requisições">
       <div className="animate-fade-in">
+        {/* Context Warning Modal for Leaders */}
+        {showContextWarning && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-background rounded-2xl p-6 max-w-sm w-full shadow-xl">
+              <div className="text-center">
+                <AlertTriangle className="w-12 h-12 mx-auto mb-4 text-warning" />
+                <h3 className="text-lg font-bold text-foreground mb-2">
+                  Contexto Obrigatório
+                </h3>
+                <p className="text-sm text-muted-foreground mb-6">
+                  Requisições devem ser criadas a partir de um Registro Diário para garantir rastreabilidade.
+                </p>
+                <div className="space-y-3">
+                  <Link to="/rdos?status=execution,pending" className="block">
+                    <Button variant="accent" className="w-full">
+                      <FileText className="w-4 h-4 mr-2" />
+                      Ir para Obras Ativas
+                    </Button>
+                  </Link>
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={() => setShowContextWarning(false)}
+                  >
+                    Fechar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Filters */}
         <ScrollArea className="w-full whitespace-nowrap">
           <div className="flex gap-2 px-4 py-3">
@@ -107,9 +159,28 @@ export default function Requests() {
             const status = statusConfig[request.status];
             const urgency = urgencyLabels[request.urgency];
             const StatusIcon = status.icon;
+            const { rdo, dailyRecord } = getRequestContext(request);
 
             return (
               <div key={request.id} className="touch-card">
+                {/* RDO/Daily Record Context */}
+                {rdo && (
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2 pb-2 border-b border-border">
+                    <span className="font-medium text-foreground">{rdo.client}</span>
+                    {dailyRecord && (
+                      <>
+                        <span>•</span>
+                        <Link 
+                          to={`/rdos/${rdo.id}/records/${dailyRecord.id}`}
+                          className="text-accent hover:underline"
+                        >
+                          Registro {format(new Date(dailyRecord.date), "dd/MM", { locale: ptBR })}
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                )}
+                
                 <div className="flex items-start gap-3">
                   <div className={cn(
                     "w-10 h-10 rounded-lg flex items-center justify-center",
@@ -164,14 +235,27 @@ export default function Requests() {
           )}
         </div>
 
-        {/* FAB */}
-        <Button
-          variant="accent"
-          size="lg"
-          className="fixed bottom-24 right-4 z-40 rounded-full shadow-lg w-14 h-14 p-0"
-        >
-          <Plus className="w-6 h-6" />
-        </Button>
+        {/* FAB - Different behavior for Leaders vs Supervisors */}
+        {isLeader ? (
+          <Button
+            variant="accent"
+            size="lg"
+            className="fixed bottom-24 right-4 z-40 rounded-full shadow-lg w-14 h-14 p-0"
+            onClick={handleFABClick}
+          >
+            <Plus className="w-6 h-6" />
+          </Button>
+        ) : (
+          <Link to="/requests/new">
+            <Button
+              variant="accent"
+              size="lg"
+              className="fixed bottom-24 right-4 z-40 rounded-full shadow-lg w-14 h-14 p-0"
+            >
+              <Plus className="w-6 h-6" />
+            </Button>
+          </Link>
+        )}
       </div>
     </AppLayout>
   );
