@@ -64,11 +64,11 @@ const notifySubscribers = () => {
  * - Prevents duplicate records for the same project and date
  */
 export function useDailyRecords(rdoId: string) {
-  const [, forceUpdate] = useState({});
+  const [updateCount, setUpdateCount] = useState(0);
   
   // Subscribe to updates on mount
   useEffect(() => {
-    const callback = () => forceUpdate({});
+    const callback = () => setUpdateCount(c => c + 1);
     subscribers.add(callback);
     return () => {
       subscribers.delete(callback);
@@ -76,12 +76,14 @@ export function useDailyRecords(rdoId: string) {
   }, []);
 
   // Get records for this RDO - sorted by date (newest first)
+  // Include updateCount in deps to force recalculation when store updates
   const records = useMemo(() => {
     const rdoRecords = dailyRecordsStore.get(rdoId) || [];
     return [...rdoRecords].sort((a, b) => 
       new Date(b.date).getTime() - new Date(a.date).getTime()
     );
-  }, [rdoId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rdoId, updateCount]);
 
   /**
    * Add or update a daily record
@@ -159,12 +161,14 @@ export function useDailyRecords(rdoId: string) {
   }, [records]);
 
   /**
-   * Get record for a specific date
+   * Get record for a specific date - reads directly from store for fresh data
    */
   const getRecordByDate = useCallback((date: string) => {
     const dateStr = date.split('T')[0];
-    return records.find(r => r.date.split('T')[0] === dateStr) || null;
-  }, [records]);
+    // Read directly from store to ensure fresh data
+    const currentRecords = dailyRecordsStore.get(rdoId) || [];
+    return currentRecords.find(r => r.date.split('T')[0] === dateStr) || null;
+  }, [rdoId]);
 
   // Check if a record exists for a specific date
   const hasRecordForDate = useCallback((date: string) => {
