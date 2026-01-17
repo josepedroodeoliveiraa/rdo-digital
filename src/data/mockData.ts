@@ -340,8 +340,8 @@ export const mockAlerts: Alert[] = [
     id: 'alert-4',
     rdoId: 'rdo-1',
     type: 'no_checkin',
-    message: 'Registro diário sem check-in',
-    severity: 'warning', // Warning, not critical - missing check-in is non-blocking
+    message: 'Registro diário criado sem check-in. O registro permanece bloqueado até regularização.',
+    severity: 'warning',
     createdAt: '2024-01-17T09:00:00',
     acknowledged: false,
   },
