@@ -107,11 +107,13 @@ export default function RDODetail() {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h4 className="section-title">Registros Diários</h4>
-              {rdo.status === 'execution' && (
-                <Button variant="accent" size="sm">
-                  <Plus className="w-4 h-4 mr-1" />
-                  Novo Registro
-                </Button>
+              {(rdo.status === 'execution' || rdo.status === 'pending') && (
+                <Link to={`/rdos/${rdo.id}/daily-record/new`}>
+                  <Button variant="accent" size="sm">
+                    <Plus className="w-4 h-4 mr-1" />
+                    Novo Registro
+                  </Button>
+                </Link>
               )}
             </div>
 
@@ -119,11 +121,13 @@ export default function RDODetail() {
               <div className="touch-card text-center py-8">
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
-                {rdo.status === 'execution' && (
-                  <Button variant="accent" className="mt-4">
-                    <Plus className="w-4 h-4 mr-2" />
-                    Criar Primeiro Registro
-                  </Button>
+                {(rdo.status === 'execution' || rdo.status === 'pending') && (
+                  <Link to={`/rdos/${rdo.id}/daily-record/new`}>
+                    <Button variant="accent" className="mt-4">
+                      <Plus className="w-4 h-4 mr-2" />
+                      Criar Primeiro Registro
+                    </Button>
+                  </Link>
                 )}
               </div>
             ) : (

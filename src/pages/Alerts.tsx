@@ -1,4 +1,4 @@
-import { AlertTriangle, Clock, XCircle, Check } from 'lucide-react';
+import { AlertTriangle, Clock, XCircle, Check, Plus } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { mockAlerts, mockRDOs } from '@/data/mockData';
@@ -13,6 +13,9 @@ const severityConfig: Record<Alert['severity'], { icon: typeof AlertTriangle; cl
   error: { icon: AlertTriangle, className: 'bg-destructive/10 text-destructive border-destructive/20', label: 'Erro' },
   critical: { icon: XCircle, className: 'bg-destructive/10 text-destructive border-destructive/20', label: 'Crítico' },
 };
+
+// Alert types that can trigger daily record creation
+const dailyRecordAlerts: Alert['type'][] = ['no_daily_record', 'no_checkin', 'no_epi_photos', 'no_service_photos'];
 
 const alertTypeLabels: Record<Alert['type'], string> = {
   no_daily_record: 'Sem Registro Diário',
@@ -86,12 +89,22 @@ export default function Alerts() {
                     </div>
                     <p className="font-medium text-foreground">{alert.message}</p>
                     {rdo && (
-                      <Link 
-                        to={`/rdos/${rdo.id}`}
-                        className="text-sm text-accent hover:underline mt-1 inline-block"
-                      >
-                        {rdo.client}
-                      </Link>
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <Link 
+                          to={`/rdos/${rdo.id}`}
+                          className="text-sm text-accent hover:underline"
+                        >
+                          {rdo.client}
+                        </Link>
+                        {dailyRecordAlerts.includes(alert.type) && !alert.acknowledged && (
+                          <Link to={`/rdos/${rdo.id}/daily-record/new`}>
+                            <Button variant="accent" size="sm" className="h-6 text-xs">
+                              <Plus className="w-3 h-3 mr-1" />
+                              Criar Registro
+                            </Button>
+                          </Link>
+                        )}
+                      </div>
                     )}
                     <p className="text-xs text-muted-foreground mt-2">
                       {format(new Date(alert.createdAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
