@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useParams, Link } from 'react-router-dom';
 import {
   MapPin, Calendar, FileText, Package, Camera, 
   ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield, Eye, User, Construction, X
@@ -24,66 +24,16 @@ import { useDailyRecords } from '@/hooks/useDailyRecords';
 
 export default function RDODetail() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const [showValidationModal, setShowValidationModal] = useState(false);
   const [showScaffoldModal, setShowScaffoldModal] = useState(false);
   const [scaffoldValidation, setScaffoldValidation] = useState<typeof rdo.scaffoldValidation | undefined>(undefined);
   const [, forceUpdate] = useState({});
   
   // Use the daily records hook for automatic refresh (subscribes automatically via useEffect)
-  const { records: dailyRecords, todayRecord, recordCount, getRecordByDate, addRecord } = useDailyRecords(id || '');
+  const { records: dailyRecords, recordCount } = useDailyRecords(id || '');
   
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
-
-  // Find-or-create flow for "Abrir Registro de Hoje"
-  // CRITICAL: Never opens last record. Always checks for TODAY's date only.
-  const handleOpenTodayRecord = useCallback(() => {
-    if (!id || !rdo) return;
-    
-    // Get today's date in local timezone (YYYY-MM-DD)
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    
-    console.log(`🔍 Searching for record on date: ${todayStr} for project: ${id}`);
-    
-    // 1) Search for existing record for TODAY ONLY (not last record)
-    const existingRecord = getRecordByDate(todayStr);
-    
-    if (existingRecord) {
-      // 2) Found record for TODAY - open it
-      console.log(`📂 Found existing record for TODAY (${todayStr}):`, existingRecord.id);
-      navigate(`/rdos/${id}/daily-record/${existingRecord.id}`);
-    } else {
-      // 3) NO record for TODAY - create new one (records from other dates don't matter)
-      console.log(`📝 No record for TODAY (${todayStr}). Creating new record...`);
-      
-      const newRecord = {
-        id: `dr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        rdoId: id,
-        status: 'active' as const,
-        date: todayStr, // CRITICAL: recordDate = TODAY, never null
-        teamPresent: [],
-        servicesDescription: '',
-        materialsUsed: [],
-        epiChecklist: [],
-        epiPhotos: [],
-        servicePhotos: [],
-        observations: undefined,
-        signature: undefined,
-        signedAt: undefined,
-        isFinalized: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        checkIn: undefined, // Missing check-in does NOT block creation
-        checkOut: undefined,
-      };
-      
-      const savedRecord = addRecord(newRecord);
-      console.log(`✅ Created new record for TODAY (${todayStr}):`, savedRecord.id);
-      navigate(`/rdos/${id}/daily-record/${savedRecord.id}`);
-    }
-  }, [id, rdo, getRecordByDate, addRecord, navigate]);
 
   // Initialize scaffold validation state from RDO
   useEffect(() => {
@@ -406,12 +356,14 @@ export default function RDODetail() {
                   );
                 }
                 
-                // Find-or-create flow: search for today's record, open if found, create if not
+                // Date-aware routing: /today resolves to TODAY's record by explicit date comparison
                 return (
-                  <Button variant="accent" size="sm" onClick={handleOpenTodayRecord}>
-                    <FileText className="w-4 h-4 mr-1" />
-                    Abrir Registro de Hoje
-                  </Button>
+                  <Link to={`/rdos/${rdo.id}/daily-record/today`}>
+                    <Button variant="accent" size="sm">
+                      <FileText className="w-4 h-4 mr-1" />
+                      Abrir Registro de Hoje
+                    </Button>
+                  </Link>
                 );
               })()}
             </div>
@@ -451,10 +403,12 @@ export default function RDODetail() {
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
                 {!isProjectLocked && createPermission.allowed && (
-                  <Button variant="accent" className="mt-4" onClick={handleOpenTodayRecord}>
-                    <FileText className="w-4 h-4 mr-2" />
-                    Abrir Registro de Hoje
-                  </Button>
+                  <Link to={`/rdos/${rdo.id}/daily-record/today`}>
+                    <Button variant="accent" className="mt-4">
+                      <FileText className="w-4 h-4 mr-2" />
+                      Abrir Registro de Hoje
+                    </Button>
+                  </Link>
                 )}
               </div>
             ) : (
