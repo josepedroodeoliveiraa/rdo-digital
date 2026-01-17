@@ -1,14 +1,20 @@
 import { useParams, Link } from 'react-router-dom';
 import { 
-  MapPin, Calendar, FileText, Users, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle 
+  MapPin, Calendar, FileText, Package, Camera, 
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Shield
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { mockRDOs, pipelineLabels, pipelineColors, mockAlerts } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { 
+  getDailyRecordStatus, 
+  findTodayRecord, 
+  getStatusStyles 
+} from '@/lib/dailyRecordStatus';
 
 export default function RDODetail() {
   const { id } = useParams();
@@ -107,14 +113,29 @@ export default function RDODetail() {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h4 className="section-title">Registros Diários</h4>
-              {(rdo.status === 'execution' || rdo.status === 'pending') && (
-                <Link to={`/rdos/${rdo.id}/daily-record/new`}>
-                  <Button variant="accent" size="sm">
-                    <Plus className="w-4 h-4 mr-1" />
-                    Novo Registro
-                  </Button>
-                </Link>
-              )}
+              {(rdo.status === 'execution' || rdo.status === 'pending') && (() => {
+                const todayRecord = findTodayRecord(rdo.dailyRecords);
+                if (todayRecord) {
+                  // Today's record exists - open it instead
+                  return (
+                    <Link to={`/rdos/${rdo.id}/records/${todayRecord.id}`}>
+                      <Button variant="outline" size="sm">
+                        <FileText className="w-4 h-4 mr-1" />
+                        Abrir Registro de Hoje
+                      </Button>
+                    </Link>
+                  );
+                }
+                // No record for today - allow creation
+                return (
+                  <Link to={`/rdos/${rdo.id}/daily-record/new`}>
+                    <Button variant="accent" size="sm">
+                      <Plus className="w-4 h-4 mr-1" />
+                      Registro Diário (Hoje)
+                    </Button>
+                  </Link>
+                );
+              })()}
             </div>
 
             {rdo.dailyRecords.length === 0 ? (
@@ -125,41 +146,69 @@ export default function RDODetail() {
                   <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" className="mt-4">
                       <Plus className="w-4 h-4 mr-2" />
-                      Criar Primeiro Registro
+                      Criar Registro Diário (Hoje)
                     </Button>
                   </Link>
                 )}
               </div>
             ) : (
               <div className="space-y-2">
-                {rdo.dailyRecords.map((record) => (
-                  <Link
-                    key={record.id}
-                    to={`/rdos/${rdo.id}/records/${record.id}`}
-                    className="touch-card flex items-center gap-3"
-                  >
-                    <div className={cn(
-                      "w-10 h-10 rounded-full flex items-center justify-center",
-                      record.isFinalized ? "bg-success/10 text-success" : "bg-warning/10 text-warning"
-                    )}>
-                      {record.isFinalized ? (
-                        <CheckCircle className="w-5 h-5" />
-                      ) : (
-                        <Clock className="w-5 h-5" />
+                {rdo.dailyRecords.map((record) => {
+                  const statusInfo = getDailyRecordStatus(record);
+                  const styles = getStatusStyles(statusInfo.status);
+                  
+                  return (
+                    <Link
+                      key={record.id}
+                      to={`/rdos/${rdo.id}/records/${record.id}`}
+                      className={cn(
+                        "touch-card flex items-center gap-3 border-l-4",
+                        styles.borderColor
                       )}
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold text-foreground">
-                        {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {record.checkIn ? `Check-in: ${record.checkIn.time}` : 'Sem check-in'} 
-                        {record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                  </Link>
-                ))}
+                    >
+                      <div className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                        styles.bgColor, styles.textColor
+                      )}>
+                        {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
+                        {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
+                        {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold text-foreground">
+                            {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+                          </p>
+                          <Badge 
+                            variant="outline" 
+                            className={cn(
+                              "text-xs",
+                              styles.textColor, styles.borderColor
+                            )}
+                          >
+                            {styles.label}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {record.checkIn ? `Check-in: ${record.checkIn.time}` : 'Sem check-in'} 
+                          {record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}
+                        </p>
+                        {statusInfo.status === 'blocked' && statusInfo.missingItems.length > 0 && (
+                          <div className="flex items-center gap-1 mt-1 text-xs text-destructive">
+                            <Shield className="w-3 h-3" />
+                            <span>{statusInfo.missingItems[0]}</span>
+                            {statusInfo.missingItems.length > 1 && (
+                              <span className="text-muted-foreground">
+                                +{statusInfo.missingItems.length - 1} mais
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0" />
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>
