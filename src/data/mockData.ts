@@ -139,14 +139,14 @@ export const mockRDOs: RDO[] = [
     endDate: '2024-01-22',
     workType: 'outsourced',
     supervisorId: 'user-1',
-    status: 'pending',
+    status: 'execution', // Changed to execution to demonstrate scaffold blocking
     equipmentInstalled: [],
     equipmentRemoved: [],
     dailyRecords: [],
     siteVisits: [],
     requests: [],
     scaffoldValidation: {
-      status: 'pending',
+      status: 'pending', // Pending = will block work at height
       lastValidationDate: undefined,
       lastValidatedBy: undefined,
       lastValidatedByName: undefined,
