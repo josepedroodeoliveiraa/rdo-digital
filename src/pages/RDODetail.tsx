@@ -37,6 +37,7 @@ export default function RDODetail() {
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
 
   // Find-or-create flow for "Abrir Registro de Hoje"
+  // CRITICAL: Never opens last record. Always checks for TODAY's date only.
   const handleOpenTodayRecord = useCallback(() => {
     if (!id || !rdo) return;
     
@@ -44,20 +45,24 @@ export default function RDODetail() {
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     
-    // 1) Search for existing record for today
+    console.log(`🔍 Searching for record on date: ${todayStr} for project: ${id}`);
+    
+    // 1) Search for existing record for TODAY ONLY (not last record)
     const existingRecord = getRecordByDate(todayStr);
     
     if (existingRecord) {
-      // 2) If found, open it
-      console.log(`📂 Opening existing record for ${todayStr}:`, existingRecord.id);
+      // 2) Found record for TODAY - open it
+      console.log(`📂 Found existing record for TODAY (${todayStr}):`, existingRecord.id);
       navigate(`/rdos/${id}/daily-record/${existingRecord.id}`);
     } else {
-      // 3) If not found, create a new record and open it
+      // 3) NO record for TODAY - create new one (records from other dates don't matter)
+      console.log(`📝 No record for TODAY (${todayStr}). Creating new record...`);
+      
       const newRecord = {
         id: `dr-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         rdoId: id,
         status: 'active' as const,
-        date: todayStr,
+        date: todayStr, // CRITICAL: recordDate = TODAY, never null
         teamPresent: [],
         servicesDescription: '',
         materialsUsed: [],
@@ -70,12 +75,12 @@ export default function RDODetail() {
         isFinalized: false,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        checkIn: undefined,
+        checkIn: undefined, // Missing check-in does NOT block creation
         checkOut: undefined,
       };
       
       const savedRecord = addRecord(newRecord);
-      console.log(`✅ Created new record for ${todayStr}:`, savedRecord.id);
+      console.log(`✅ Created new record for TODAY (${todayStr}):`, savedRecord.id);
       navigate(`/rdos/${id}/daily-record/${savedRecord.id}`);
     }
   }, [id, rdo, getRecordByDate, addRecord, navigate]);
