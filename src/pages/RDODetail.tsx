@@ -29,14 +29,8 @@ export default function RDODetail() {
   const [scaffoldValidation, setScaffoldValidation] = useState<typeof rdo.scaffoldValidation | undefined>(undefined);
   const [, forceUpdate] = useState({});
   
-  // Use the daily records hook for automatic refresh
-  const { records: dailyRecords, todayRecord, subscribe, recordCount } = useDailyRecords(id || '');
-  
-  // Subscribe to updates for automatic refresh
-  useEffect(() => {
-    const unsubscribe = subscribe();
-    return unsubscribe;
-  }, [subscribe]);
+  // Use the daily records hook for automatic refresh (subscribes automatically via useEffect)
+  const { records: dailyRecords, todayRecord, recordCount } = useDailyRecords(id || '');
   
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
