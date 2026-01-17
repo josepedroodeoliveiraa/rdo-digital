@@ -318,9 +318,21 @@ export default function DailyRecordNew() {
   // Check if scaffold is blocking (required but not approved by supervisor)
   const isScaffoldBlocking = () => {
     if (workAtHeight === false) return false;
-    if (!isSupervisor && scaffoldApproval === 'pending') return true;
+    if (scaffoldApproval === 'pending') return true;
     if (scaffoldApproval === 'rejected') return true;
     return false;
+  };
+
+  // Get scaffold blocking reason
+  const getScaffoldBlockingReason = (): string => {
+    if (workAtHeight === false) return '';
+    if (scaffoldApproval === 'rejected') {
+      return 'A validação visual do andaime foi REJEITADA. Corrija os problemas de segurança antes de continuar.';
+    }
+    if (scaffoldApproval === 'pending') {
+      return 'A validação visual do andaime está PENDENTE. Um Supervisor deve aprovar antes de finalizar o registro.';
+    }
+    return '';
   };
 
   // Check if form can be finalized
@@ -379,6 +391,23 @@ export default function DailyRecordNew() {
           </p>
         </div>
 
+        {/* Work at Height Blocked Banner */}
+        {workAtHeight && isScaffoldBlocking() && step !== 'overview' && (
+          <div className="px-4 py-3 bg-destructive text-destructive-foreground">
+            <div className="flex items-center gap-2">
+              <Lock className="w-5 h-5 shrink-0" />
+              <div>
+                <p className="font-bold text-sm">⚠️ TRABALHO EM ALTURA BLOQUEADO</p>
+                <p className="text-xs opacity-90">
+                  {scaffoldApproval === 'rejected' 
+                    ? 'Andaime REJEITADO - Corrija os problemas de segurança'
+                    : 'Aguardando aprovação do Supervisor para validação do andaime'}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Step Indicator */}
         {step !== 'overview' && step !== 'confirm' && (
           <div className="px-4 py-2 bg-muted/30 border-b flex items-center gap-2 overflow-x-auto">
@@ -386,9 +415,10 @@ export default function DailyRecordNew() {
               <div key={s.key} className="flex items-center gap-1 shrink-0">
                 <span className={cn(
                   "text-xs px-2 py-1 rounded-full",
-                  step === s.key ? "bg-accent text-accent-foreground font-medium" : "bg-muted text-muted-foreground"
+                  step === s.key ? "bg-accent text-accent-foreground font-medium" : "bg-muted text-muted-foreground",
+                  s.key === 'scaffold' && isScaffoldBlocking() && "bg-destructive text-destructive-foreground"
                 )}>
-                  {s.label}
+                  {s.key === 'scaffold' && isScaffoldBlocking() ? '⚠️ Andaime' : s.label}
                 </span>
                 {i < steps.length - 1 && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
               </div>
@@ -950,18 +980,25 @@ export default function DailyRecordNew() {
               <h2 className="text-lg font-bold text-foreground">Assinatura Digital</h2>
             </div>
 
-            {/* Scaffold Blocking Warning */}
+            {/* Scaffold Blocking Warning - PROMINENT */}
             {isScaffoldBlocking() && (
-              <div className="mb-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
-                <div className="flex items-start gap-2">
-                  <Lock className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-                  <div className="text-sm">
-                    <p className="font-medium text-destructive">Registro Bloqueado</p>
-                    <p className="text-muted-foreground text-xs mt-1">
-                      {scaffoldApproval === 'rejected' 
-                        ? 'A validação do andaime foi rejeitada. Corrija os problemas antes de continuar.'
-                        : 'A validação visual do andaime aguarda aprovação de um Supervisor.'}
+              <div className="mb-4 p-4 rounded-lg bg-destructive border-2 border-destructive">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-full bg-destructive-foreground/20 flex items-center justify-center shrink-0">
+                    <Lock className="w-6 h-6 text-destructive-foreground" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-destructive-foreground text-lg">
+                      🚫 REGISTRO DIÁRIO BLOQUEADO
                     </p>
+                    <p className="text-destructive-foreground/90 text-sm mt-1">
+                      {getScaffoldBlockingReason()}
+                    </p>
+                    <div className="mt-3 p-2 rounded bg-destructive-foreground/10">
+                      <p className="text-destructive-foreground text-xs font-medium">
+                        ⚠️ Trabalho em altura não pode prosseguir sem validação aprovada do andaime.
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1038,16 +1075,38 @@ export default function DailyRecordNew() {
             </div>
 
             <div className="mt-4 space-y-3">
-              <Button 
-                variant="default" 
-                className="w-full" 
-                size="lg"
-                disabled={!canFinalize()}
-                onClick={handleSubmit}
-              >
-                <CheckCircle className="w-5 h-5 mr-2" />
-                Finalizar Registro Diário
-              </Button>
+              {isScaffoldBlocking() ? (
+                <div className="space-y-3">
+                  <Button 
+                    variant="destructive" 
+                    className="w-full opacity-50 cursor-not-allowed" 
+                    size="lg"
+                    disabled
+                  >
+                    <Lock className="w-5 h-5 mr-2" />
+                    Bloqueado - Aprovação de Andaime Necessária
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={() => setStep('scaffold')}
+                  >
+                    <Construction className="w-4 h-4 mr-2" />
+                    Ir para Validação de Andaime
+                  </Button>
+                </div>
+              ) : (
+                <Button 
+                  variant="default" 
+                  className="w-full" 
+                  size="lg"
+                  disabled={!canFinalize()}
+                  onClick={handleSubmit}
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  Finalizar Registro Diário
+                </Button>
+              )}
               <Button 
                 variant="outline" 
                 className="w-full"
