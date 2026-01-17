@@ -12,6 +12,7 @@ import Alerts from "./pages/Alerts";
 import Requests from "./pages/Requests";
 import RequestNew from "./pages/RequestNew";
 import CheckIn from "./pages/CheckIn";
+import SiteVisit from "./pages/SiteVisit";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
@@ -33,6 +34,7 @@ const App = () => (
           <Route path="/requests" element={<Requests />} />
           <Route path="/requests/new" element={<RequestNew />} />
           <Route path="/checkin" element={<CheckIn />} />
+          <Route path="/site-visit" element={<SiteVisit />} />
           <Route path="/profile" element={<Profile />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />

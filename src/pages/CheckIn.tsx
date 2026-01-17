@@ -1,18 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { 
   MapPin, Camera, CheckCircle, XCircle, Loader2, 
-  RefreshCw, Navigation, AlertTriangle, ChevronDown
+  RefreshCw, Navigation, AlertTriangle, ChevronDown, Eye
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { useGeolocation, calculateDistance, formatDistance } from '@/hooks/useGeolocation';
 import { useCamera } from '@/hooks/useCamera';
-import { mockRDOs } from '@/data/mockData';
+import { mockRDOs, currentUser } from '@/data/mockData';
 import { RDO } from '@/types';
 import { cn } from '@/lib/utils';
 
 const VALID_RADIUS_METERS = 100; // 100 meters radius
+
+// Check if user is supervisor
+const isSupervisor = currentUser.role === 'supervisor' || currentUser.role === 'manager';
 
 export default function CheckIn() {
   const navigate = useNavigate();
@@ -106,6 +109,27 @@ export default function CheckIn() {
     <AppLayout title="Check-in">
       <div className="animate-fade-in min-h-[calc(100vh-180px)] flex flex-col">
         
+        {/* Supervisor Banner - Redirect to Site Visit */}
+        {isSupervisor && step === 'select' && (
+          <div className="px-4 py-3 bg-info/10 border-b border-info/20">
+            <div className="flex items-start gap-3">
+              <Eye className="w-5 h-5 text-info shrink-0 mt-0.5" />
+              <div className="flex-1">
+                <p className="font-medium text-info text-sm">Você é Supervisor</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Seu check-in será registrado como Visita à Obra, separado do Registro Diário da equipe.
+                </p>
+              </div>
+            </div>
+            <Link to="/site-visit" className="block mt-3">
+              <Button variant="accent" className="w-full">
+                <Eye className="w-4 h-4 mr-2" />
+                Registrar Visita à Obra
+              </Button>
+            </Link>
+          </div>
+        )}
+        
         {/* Step 1: Select RDO */}
         {step === 'select' && (
           <div className="flex-1 px-4 py-6">
@@ -115,7 +139,9 @@ export default function CheckIn() {
               </div>
               <h2 className="text-xl font-bold text-foreground mb-2">Check-in na Obra</h2>
               <p className="text-muted-foreground">
-                Selecione a obra para registrar sua presença
+                {isSupervisor 
+                  ? 'Ou selecione uma obra para check-in de equipe' 
+                  : 'Selecione a obra para registrar sua presença'}
               </p>
             </div>
 

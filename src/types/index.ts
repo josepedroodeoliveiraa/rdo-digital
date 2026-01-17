@@ -59,7 +59,36 @@ export interface RDO {
   validatedAt?: string;
   validatedBy?: string;
   dailyRecords: DailyRecord[];
+  siteVisits: SiteVisit[];
   requests: Request[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// Supervisor Site Visit - separate from Daily Records
+export interface SiteVisit {
+  id: string;
+  rdoId: string;
+  supervisorId: string;
+  supervisorName: string;
+  date: string;
+  checkIn: {
+    time: string;
+    location: Location;
+    photo: string;
+  };
+  checkOut?: {
+    time: string;
+    location: Location;
+  };
+  purpose: 'routine' | 'inspection' | 'issue_resolution' | 'client_meeting' | 'other';
+  observations: string;
+  issues: string[];
+  recommendations: string[];
+  photos: Photo[];
+  signature?: string;
+  signedAt?: string;
+  isFinalized: boolean;
   createdAt: string;
   updatedAt: string;
 }

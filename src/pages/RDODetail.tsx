@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield, Eye, User
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -372,6 +372,78 @@ export default function RDODetail() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Site Visits Section */}
+          {(rdo.siteVisits.length > 0 || (currentUser.role === 'supervisor' || currentUser.role === 'manager')) && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Eye className="w-5 h-5 text-info" />
+                  <h4 className="section-title">Visitas de Supervisão</h4>
+                </div>
+                {!isProjectLocked && (currentUser.role === 'supervisor' || currentUser.role === 'manager') && (
+                  <Link to={`/site-visit?rdoId=${rdo.id}`}>
+                    <Button variant="outline" size="sm">
+                      <Plus className="w-4 h-4 mr-1" />
+                      Nova Visita
+                    </Button>
+                  </Link>
+                )}
+              </div>
+
+              {rdo.siteVisits.length === 0 ? (
+                <div className="touch-card text-center py-6 border-dashed border-info/30">
+                  <Eye className="w-10 h-10 mx-auto mb-2 text-muted-foreground" />
+                  <p className="text-sm text-muted-foreground">Nenhuma visita de supervisão registrada</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {rdo.siteVisits.map((visit) => (
+                    <div
+                      key={visit.id}
+                      className="touch-card border-l-4 border-l-info"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="w-10 h-10 rounded-full bg-info/10 flex items-center justify-center shrink-0">
+                          <User className="w-5 h-5 text-info" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-foreground">
+                              {visit.supervisorName}
+                            </p>
+                            <Badge variant="outline" className="text-xs text-info border-info">
+                              {visit.purpose === 'routine' && 'Rotina'}
+                              {visit.purpose === 'inspection' && 'Inspeção'}
+                              {visit.purpose === 'issue_resolution' && 'Problema'}
+                              {visit.purpose === 'client_meeting' && 'Cliente'}
+                              {visit.purpose === 'other' && 'Outro'}
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-muted-foreground">
+                            {format(new Date(visit.date), "dd/MM/yyyy", { locale: ptBR })} às {visit.checkIn.time}
+                            {visit.checkOut && ` - ${visit.checkOut.time}`}
+                          </p>
+                          <p className="text-sm text-foreground mt-2 line-clamp-2">
+                            {visit.observations}
+                          </p>
+                          {visit.issues.length > 0 && (
+                            <div className="flex items-center gap-1 mt-2 text-xs text-warning">
+                              <AlertTriangle className="w-3 h-3" />
+                              <span>{visit.issues.length} problema(s) identificado(s)</span>
+                            </div>
+                          )}
+                        </div>
+                        {visit.isFinalized && (
+                          <CheckCircle className="w-5 h-5 text-success shrink-0" />
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
