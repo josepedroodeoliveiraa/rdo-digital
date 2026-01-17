@@ -439,6 +439,7 @@ export default function RDODetail() {
                   const hasCheckIn = !!record.checkIn;
                   const hasEpiPhotos = record.epiPhotos.length > 0;
                   const hasServicePhotos = record.servicePhotos.length > 0;
+                  const hasServiceDescription = !!record.servicesDescription && record.servicesDescription.trim().length > 0;
                   
                   return (
                     <Link
@@ -456,6 +457,7 @@ export default function RDODetail() {
                           styles.bgColor, styles.textColor
                         )}>
                           {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
+                          {statusInfo.status === 'warning' && <AlertTriangle className="w-5 h-5" />}
                           {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
                           {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
                         </div>
@@ -495,34 +497,65 @@ export default function RDODetail() {
                         </div>
                       )}
                       
-                      {/* Compliance Indicators */}
+                      {/* Content Summary - All sections visible */}
                       <div className="mt-3 pt-3 border-t border-border/50">
-                        <div className="flex items-center gap-4 flex-wrap">
-                          
-                          {/* EPI Photos Indicator */}
+                        <div className="grid grid-cols-2 gap-2">
+                          {/* EPI Photos */}
                           <div className={cn(
-                            "flex items-center gap-1.5 text-xs font-medium",
-                            hasEpiPhotos ? "text-success" : "text-destructive"
+                            "flex items-center gap-2 p-2 rounded-lg text-xs",
+                            hasEpiPhotos ? "bg-success/5 text-success" : "bg-destructive/5 text-destructive"
                           )}>
                             {hasEpiPhotos ? (
-                              <CheckCircle className="w-4 h-4" />
+                              <CheckCircle className="w-4 h-4 shrink-0" />
                             ) : (
-                              <AlertTriangle className="w-4 h-4" />
+                              <AlertTriangle className="w-4 h-4 shrink-0" />
                             )}
-                            <span>EPI ({record.epiPhotos.length})</span>
+                            <div className="min-w-0">
+                              <p className="font-medium">Fotos EPI</p>
+                              <p className="text-[10px] opacity-80">
+                                {hasEpiPhotos ? `${record.epiPhotos.length} foto(s)` : 'Pendente'}
+                              </p>
+                            </div>
                           </div>
                           
-                          {/* Service Photos Indicator */}
+                          {/* Service Photos */}
                           <div className={cn(
-                            "flex items-center gap-1.5 text-xs font-medium",
-                            hasServicePhotos ? "text-success" : "text-destructive"
+                            "flex items-center gap-2 p-2 rounded-lg text-xs",
+                            hasServicePhotos ? "bg-success/5 text-success" : "bg-destructive/5 text-destructive"
                           )}>
                             {hasServicePhotos ? (
-                              <CheckCircle className="w-4 h-4" />
+                              <CheckCircle className="w-4 h-4 shrink-0" />
                             ) : (
-                              <AlertTriangle className="w-4 h-4" />
+                              <AlertTriangle className="w-4 h-4 shrink-0" />
                             )}
-                            <span>Serviço ({record.servicePhotos.length})</span>
+                            <div className="min-w-0">
+                              <p className="font-medium">Fotos Serviço</p>
+                              <p className="text-[10px] opacity-80">
+                                {hasServicePhotos ? `${record.servicePhotos.length} foto(s)` : 'Pendente'}
+                              </p>
+                            </div>
+                          </div>
+                          
+                          {/* Service Description */}
+                          <div className={cn(
+                            "flex items-center gap-2 p-2 rounded-lg text-xs col-span-2",
+                            hasServiceDescription ? "bg-success/5 text-success" : "bg-muted/50 text-muted-foreground"
+                          )}>
+                            {hasServiceDescription ? (
+                              <CheckCircle className="w-4 h-4 shrink-0" />
+                            ) : (
+                              <Clock className="w-4 h-4 shrink-0" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium">Descrição do Serviço</p>
+                              {hasServiceDescription ? (
+                                <p className="text-[10px] opacity-80 truncate">
+                                  {record.servicesDescription.substring(0, 60)}{record.servicesDescription.length > 60 ? '...' : ''}
+                                </p>
+                              ) : (
+                                <p className="text-[10px] opacity-80">Não preenchida</p>
+                              )}
+                            </div>
                           </div>
                         </div>
                         
