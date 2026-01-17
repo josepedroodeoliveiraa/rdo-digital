@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
 import { 
   ArrowLeft, AlertTriangle, Lock, Users, HardHat, FileText, PenLine, 
   Camera, CheckCircle, XCircle, ImagePlus, Trash2,
-  ChevronRight
+  ChevronRight, Construction, Clock
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { ptBR } from 'date-fns/locale';
 import { canCreateDailyLog, getWorkTypeLabel, getRoleLabel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useDailyRecords, createDailyRecord } from '@/hooks/useDailyRecords';
+import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 
 type DailyLogStep = 'overview' | 'ppe' | 'services' | 'signature';
 
@@ -29,6 +30,7 @@ export default function DailyRecordNew() {
   
   // Form state
   const [step, setStep] = useState<DailyLogStep>('overview');
+  const [workAtHeight, setWorkAtHeight] = useState<boolean | null>(null);
 
   // PPE State
   const [ppePhoto, setPpePhoto] = useState<string | null>(null);
@@ -139,6 +141,38 @@ export default function DailyRecordNew() {
 
   const today = format(new Date(), "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR });
 
+  // Scaffold validation blocking logic (project-level)
+  const isExecutionPhase = rdo.status === 'execution';
+  const scaffoldStatus = getScaffoldStatusDisplay(rdo);
+  
+  // Check if scaffold validation blocks work at height
+  const isScaffoldBlocking = (): boolean => {
+    if (!isExecutionPhase) return false;
+    if (workAtHeight !== true) return false;
+    
+    // Block if scaffold validation is pending or rejected at project level
+    const scaffoldValidation = rdo.scaffoldValidation;
+    if (!scaffoldValidation) return true; // No validation = pending
+    if (scaffoldValidation.status === 'pending') return true;
+    if (scaffoldValidation.status === 'rejected') return true;
+    
+    return false;
+  };
+
+  // Get blocking reason for display
+  const getScaffoldBlockingReason = (): string => {
+    if (!isExecutionPhase || workAtHeight !== true) return '';
+    
+    const scaffoldValidation = rdo.scaffoldValidation;
+    if (!scaffoldValidation || scaffoldValidation.status === 'pending') {
+      return 'A validação de andaime do projeto está PENDENTE. Um Supervisor deve aprovar a validação no nível do projeto antes de registrar trabalho em altura.';
+    }
+    if (scaffoldValidation.status === 'rejected') {
+      return `A validação de andaime do projeto foi REJEITADA. Motivo: ${scaffoldValidation.rejectionReason || 'Não especificado'}. Corrija os problemas de segurança antes de continuar.`;
+    }
+    return '';
+  };
+
   // Camera handlers for PPE
   const startPpeCamera = async () => {
     try {
@@ -229,6 +263,9 @@ export default function DailyRecordNew() {
 
   // Check if form can be finalized
   const canFinalize = () => {
+    // Block if scaffold validation is required but not approved
+    if (isScaffoldBlocking()) return false;
+    
     const ppeOk = !!ppePhoto;
     const servicesOk = servicePhotos.length > 0 && serviceDescription.trim().length > 0;
     const signatureOk = responsibleName.trim() && signatureConfirmed;
@@ -333,6 +370,73 @@ export default function DailyRecordNew() {
               </p>
             </div>
 
+            {/* Work at Height Question - Only during Execution phase */}
+            {isExecutionPhase && (
+              <div className="touch-card border-info border-2 mb-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Construction className="w-5 h-5 text-info" />
+                  <span className="font-semibold">Trabalho em Altura</span>
+                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Há trabalho em altura envolvido hoje? (andaimes, escadas, plataformas)
+                </p>
+                <div className="flex gap-3">
+                  <Button
+                    variant={workAtHeight === true ? "default" : "outline"}
+                    className={cn("flex-1", workAtHeight === true && "bg-info hover:bg-info/90")}
+                    onClick={() => setWorkAtHeight(true)}
+                  >
+                    Sim
+                  </Button>
+                  <Button
+                    variant={workAtHeight === false ? "default" : "outline"}
+                    className="flex-1"
+                    onClick={() => setWorkAtHeight(false)}
+                  >
+                    Não
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Scaffold Blocking Warning */}
+            {isExecutionPhase && workAtHeight === true && isScaffoldBlocking() && (
+              <div className="touch-card border-destructive border-2 mb-4 bg-destructive/5">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-full bg-destructive/20 flex items-center justify-center shrink-0">
+                    <Lock className="w-5 h-5 text-destructive" />
+                  </div>
+                  <div className="flex-1">
+                    <p className="font-bold text-destructive text-lg mb-1">
+                      🚫 REGISTRO BLOQUEADO
+                    </p>
+                    <p className="text-sm text-muted-foreground mb-3">
+                      {getScaffoldBlockingReason()}
+                    </p>
+                    <div className="p-2 rounded bg-destructive/10 border border-destructive/20">
+                      <p className="text-xs text-destructive font-medium flex items-center gap-1">
+                        <AlertTriangle className="w-3 h-3" />
+                        Trabalho em altura não pode ser registrado sem validação de andaime aprovada.
+                      </p>
+                    </div>
+                    {scaffoldStatus && (
+                      <div className="mt-3 p-2 rounded bg-muted/50 border border-muted">
+                        <p className="text-xs text-muted-foreground">
+                          <Clock className="w-3 h-3 inline mr-1" />
+                          Status atual do andaime: <strong className={cn(
+                            scaffoldStatus.status === 'pending' && "text-warning",
+                            scaffoldStatus.status === 'rejected' && "text-destructive",
+                            scaffoldStatus.status === 'visual_approved' && "text-info",
+                            scaffoldStatus.status === 'onsite_approved' && "text-success"
+                          )}>{scaffoldStatus.label}</strong>
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Structure Preview */}
             <div className="touch-card bg-muted/30 mb-4">
               <h4 className="font-semibold text-foreground mb-3 text-sm">Etapas do Registro:</h4>
@@ -356,23 +460,46 @@ export default function DailyRecordNew() {
             </div>
 
             <div className="mt-auto space-y-3">
-              <Button 
-                variant="accent" 
-                className="w-full" 
-                size="lg"
-                onClick={() => setStep('ppe')}
-              >
-                Iniciar Registro
-                <ChevronRight className="w-5 h-5 ml-2" />
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full"
-                onClick={() => navigate(`/rdos/${rdo.id}`)}
-              >
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Voltar ao RDO
-              </Button>
+              {isScaffoldBlocking() ? (
+                <>
+                  <Button 
+                    variant="destructive" 
+                    className="w-full opacity-60 cursor-not-allowed" 
+                    size="lg"
+                    disabled
+                  >
+                    <Lock className="w-5 h-5 mr-2" />
+                    Bloqueado - Validação de Andaime Necessária
+                  </Button>
+                  <Link to={`/rdos/${rdo.id}`} className="block">
+                    <Button variant="outline" className="w-full">
+                      <Construction className="w-4 h-4 mr-2" />
+                      Ir para Validação do Projeto
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Button 
+                    variant="accent" 
+                    className="w-full" 
+                    size="lg"
+                    disabled={isExecutionPhase && workAtHeight === null}
+                    onClick={() => setStep('ppe')}
+                  >
+                    Iniciar Registro
+                    <ChevronRight className="w-5 h-5 ml-2" />
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={() => navigate(`/rdos/${rdo.id}`)}
+                  >
+                    <ArrowLeft className="w-4 h-4 mr-2" />
+                    Voltar ao RDO
+                  </Button>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -611,10 +738,45 @@ export default function DailyRecordNew() {
             </div>
 
             <div className="space-y-4 flex-1 overflow-y-auto">
+              {/* Scaffold Blocking Warning in Signature Step */}
+              {isScaffoldBlocking() && (
+                <div className="p-4 rounded-lg bg-destructive border-2 border-destructive">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-full bg-destructive-foreground/20 flex items-center justify-center shrink-0">
+                      <Lock className="w-6 h-6 text-destructive-foreground" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-destructive-foreground text-lg">
+                        🚫 REGISTRO DIÁRIO BLOQUEADO
+                      </p>
+                      <p className="text-destructive-foreground/90 text-sm mt-1">
+                        {getScaffoldBlockingReason()}
+                      </p>
+                      <div className="mt-3 p-2 rounded bg-destructive-foreground/10">
+                        <p className="text-destructive-foreground text-xs font-medium">
+                          ⚠️ Trabalho em altura não pode prosseguir sem validação de andaime aprovada no projeto.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Summary */}
               <div className="touch-card bg-muted/30">
                 <h4 className="font-semibold mb-3 text-sm">Resumo do Registro</h4>
                 <div className="space-y-2 text-sm">
+                  {isExecutionPhase && workAtHeight !== null && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Trabalho em Altura</span>
+                      <span className={cn(
+                        "font-medium",
+                        workAtHeight ? (isScaffoldBlocking() ? "text-destructive" : "text-success") : "text-muted-foreground"
+                      )}>
+                        {workAtHeight ? (isScaffoldBlocking() ? 'Bloqueado ⚠️' : 'Liberado ✓') : 'Não aplicável'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">EPI</span>
                     <span className="text-success font-medium">Registrado ✓</span>
@@ -631,7 +793,10 @@ export default function DailyRecordNew() {
               </div>
 
               {/* Signature Input */}
-              <div className="touch-card border-2 border-primary">
+              <div className={cn(
+                "touch-card border-2",
+                isScaffoldBlocking() ? "border-muted opacity-60" : "border-primary"
+              )}>
                 <div className="space-y-3">
                   <div className="space-y-2">
                     <Label>Nome Completo do Responsável *</Label>
@@ -640,7 +805,8 @@ export default function DailyRecordNew() {
                       value={responsibleName}
                       onChange={(e) => setResponsibleName(e.target.value)}
                       placeholder="Digite seu nome completo"
-                      className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground"
+                      disabled={isScaffoldBlocking()}
+                      className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                   </div>
                   
@@ -649,14 +815,18 @@ export default function DailyRecordNew() {
                       id="signatureConfirm"
                       checked={signatureConfirmed}
                       onCheckedChange={(checked) => setSignatureConfirmed(checked as boolean)}
+                      disabled={isScaffoldBlocking()}
                     />
-                    <Label htmlFor="signatureConfirm" className="cursor-pointer text-sm leading-relaxed">
+                    <Label htmlFor="signatureConfirm" className={cn(
+                      "cursor-pointer text-sm leading-relaxed",
+                      isScaffoldBlocking() && "opacity-50 cursor-not-allowed"
+                    )}>
                       Confirmo que todas as informações prestadas neste registro são verdadeiras e 
                       assumo responsabilidade pela veracidade dos dados registrados.
                     </Label>
                   </div>
 
-                  {responsibleName && signatureConfirmed && (
+                  {responsibleName && signatureConfirmed && !isScaffoldBlocking() && (
                     <div className="p-3 rounded-lg bg-success/10 border border-success/20">
                       <p className="text-sm text-success font-medium">
                         ✓ Assinado digitalmente por: {responsibleName}
@@ -671,16 +841,36 @@ export default function DailyRecordNew() {
             </div>
 
             <div className="mt-4 space-y-3">
-              <Button 
-                variant="default" 
-                className="w-full" 
-                size="lg"
-                disabled={!canFinalize()}
-                onClick={handleSubmit}
-              >
-                <CheckCircle className="w-5 h-5 mr-2" />
-                Finalizar Registro Diário
-              </Button>
+              {isScaffoldBlocking() ? (
+                <>
+                  <Button 
+                    variant="destructive" 
+                    className="w-full opacity-60 cursor-not-allowed" 
+                    size="lg"
+                    disabled
+                  >
+                    <Lock className="w-5 h-5 mr-2" />
+                    Bloqueado - Validação de Andaime Necessária
+                  </Button>
+                  <Link to={`/rdos/${rdo.id}`} className="block">
+                    <Button variant="outline" className="w-full">
+                      <Construction className="w-4 h-4 mr-2" />
+                      Ir para Validação do Projeto
+                    </Button>
+                  </Link>
+                </>
+              ) : (
+                <Button 
+                  variant="default" 
+                  className="w-full" 
+                  size="lg"
+                  disabled={!canFinalize()}
+                  onClick={handleSubmit}
+                >
+                  <CheckCircle className="w-5 h-5 mr-2" />
+                  Finalizar Registro Diário
+                </Button>
+              )}
               <Button 
                 variant="outline" 
                 className="w-full"
