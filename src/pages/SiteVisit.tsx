@@ -97,14 +97,27 @@ export default function SiteVisit() {
   const handleCapturePhoto = () => {
     const capturedPhoto = capturePhoto();
     if (capturedPhoto && latitude && longitude && distance !== null) {
+      const timestamp = new Date();
       setCheckInData({
         latitude,
         longitude,
         distance,
         photo: capturedPhoto,
-        timestamp: new Date(),
+        timestamp,
       });
       stopCamera();
+      // Check-in automatically starts the Site Visit Report
+      console.log('✅ Check-in automático realizado:', {
+        supervisorId: currentUser.id,
+        supervisorName: currentUser.name,
+        rdoId: selectedRDO?.id,
+        presenceProof: {
+          gpsLocation: { latitude, longitude },
+          timestamp: timestamp.toISOString(),
+          photo: 'captured',
+          distance: `${distance.toFixed(0)}m`,
+        }
+      });
       setStep('details');
     }
   };
@@ -134,7 +147,7 @@ export default function SiteVisit() {
             <div className="text-sm">
               <p className="font-medium text-info">Visita de Supervisor</p>
               <p className="text-muted-foreground">
-                Este registro é independente do Registro Diário da equipe.
+                Check-in com GPS + foto = comprovação automática de presença
               </p>
             </div>
           </div>
@@ -360,10 +373,26 @@ export default function SiteVisit() {
           </div>
         )}
 
-        {/* Step 4: Visit Details */}
+        {/* Step 4: Visit Details - Check-in already completed, now fill report */}
         {step === 'details' && checkInData && selectedRDO && (
           <div className="flex-1 px-4 py-6 flex flex-col">
-            <h2 className="text-lg font-bold text-foreground mb-4">Detalhes da Visita</h2>
+            {/* Check-in confirmation banner */}
+            <div className="mb-4 p-3 rounded-lg bg-success/10 border border-success/20">
+              <div className="flex items-center gap-2 text-success">
+                <CheckCircle className="w-5 h-5" />
+                <span className="font-medium">Check-in realizado com sucesso!</span>
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground space-y-1">
+                <p>📍 GPS: {checkInData.latitude.toFixed(6)}, {checkInData.longitude.toFixed(6)}</p>
+                <p>🕐 {checkInData.timestamp.toLocaleString('pt-BR')}</p>
+                <p>📷 Foto capturada</p>
+              </div>
+            </div>
+
+            <h2 className="text-lg font-bold text-foreground mb-4">Relatório da Visita</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Sua presença foi comprovada. Complete o relatório abaixo.
+            </p>
 
             <div className="space-y-4 flex-1">
               {/* Purpose */}
@@ -447,6 +476,32 @@ export default function SiteVisit() {
                 alt="Foto da visita"
                 className="w-full aspect-video object-cover"
               />
+            </div>
+
+            {/* Presence Proof Summary */}
+            <div className="touch-card mb-4 border-l-4 border-l-success">
+              <div className="flex items-center gap-2 mb-3">
+                <CheckCircle className="w-5 h-5 text-success" />
+                <span className="font-semibold text-success">Comprovação de Presença</span>
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">📍 GPS</span>
+                  <span className="font-mono text-xs">{checkInData.latitude.toFixed(6)}, {checkInData.longitude.toFixed(6)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">🕐 Data/Hora</span>
+                  <span className="font-medium">{checkInData.timestamp.toLocaleString('pt-BR')}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">📷 Foto</span>
+                  <span className="text-success font-medium">Capturada ✓</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">📏 Distância</span>
+                  <span className="font-medium">{formatDistance(checkInData.distance)}</span>
+                </div>
+              </div>
             </div>
 
             {/* Visit Summary */}
