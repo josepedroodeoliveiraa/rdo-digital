@@ -1,16 +1,80 @@
+import { useState, useRef } from 'react';
 import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, Clock, Lock, Users, HardHat, FileText, PenLine, Camera } from 'lucide-react';
+import { 
+  ArrowLeft, AlertTriangle, Clock, Lock, Users, HardHat, FileText, PenLine, 
+  Camera, Construction, CheckCircle, XCircle, ImagePlus, Trash2, Shield,
+  ChevronRight, Loader2
+} from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { mockRDOs, currentUser } from '@/data/mockData';
 import { format, isToday, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { canCreateDailyLog, getWorkTypeLabel, getRoleLabel } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
+
+type DailyLogStep = 'overview' | 'scaffold' | 'ppe' | 'services' | 'signature' | 'confirm';
+type PhotoSource = 'internal' | 'third_party' | '';
+type ScaffoldApproval = 'approved' | 'rejected' | 'pending';
+
+interface ScaffoldChecklist {
+  structureAssembled: boolean;
+  guardrails: boolean;
+  toeBoards: boolean;
+  safeAccess: boolean;
+}
+
+const scaffoldItems = [
+  { key: 'structureAssembled', label: 'Estrutura montada corretamente' },
+  { key: 'guardrails', label: 'Guarda-corpos instalados' },
+  { key: 'toeBoards', label: 'Rodapés de proteção' },
+  { key: 'safeAccess', label: 'Acesso seguro ao andaime' },
+] as const;
 
 export default function DailyRecordNew() {
   const { id } = useParams();
   const navigate = useNavigate();
   const rdo = mockRDOs.find(r => r.id === id);
+  
+  // Form state
+  const [step, setStep] = useState<DailyLogStep>('overview');
+  const [workAtHeight, setWorkAtHeight] = useState<boolean | null>(null);
+  
+  // Scaffold Validation State
+  const [scaffoldPhoto, setScaffoldPhoto] = useState<string | null>(null);
+  const [scaffoldPhotoSource, setScaffoldPhotoSource] = useState<PhotoSource>('');
+  const [scaffoldChecklist, setScaffoldChecklist] = useState<ScaffoldChecklist>({
+    structureAssembled: false,
+    guardrails: false,
+    toeBoards: false,
+    safeAccess: false,
+  });
+  const [scaffoldApproval, setScaffoldApproval] = useState<ScaffoldApproval>('pending');
+  const [scaffoldRejectionReason, setScaffoldRejectionReason] = useState('');
+  const [showScaffoldCamera, setShowScaffoldCamera] = useState(false);
+  const scaffoldVideoRef = useRef<HTMLVideoElement>(null);
+  const scaffoldStreamRef = useRef<MediaStream | null>(null);
+
+  // PPE State
+  const [ppePhoto, setPpePhoto] = useState<string | null>(null);
+  const [showPpeCamera, setShowPpeCamera] = useState(false);
+  const ppeVideoRef = useRef<HTMLVideoElement>(null);
+  const ppeStreamRef = useRef<MediaStream | null>(null);
+
+  // Services State
+  const [servicePhotos, setServicePhotos] = useState<string[]>([]);
+  const [serviceDescription, setServiceDescription] = useState('');
+  const [showServiceCamera, setShowServiceCamera] = useState(false);
+  const serviceVideoRef = useRef<HTMLVideoElement>(null);
+  const serviceStreamRef = useRef<MediaStream | null>(null);
+
+  // Signature State
+  const [responsibleName, setResponsibleName] = useState('');
+  const [signatureConfirmed, setSignatureConfirmed] = useState(false);
   
   // Check if a daily record already exists for today
   const todayRecord = rdo?.dailyRecords.find(record => isToday(parseISO(record.date)));
@@ -53,6 +117,7 @@ export default function DailyRecordNew() {
 
   // Check permissions
   const permission = canCreateDailyLog(currentUser, rdo);
+  const isSupervisor = currentUser.role === 'supervisor';
 
   // If user doesn't have permission, show restriction message
   if (!permission.allowed) {
@@ -107,90 +172,893 @@ export default function DailyRecordNew() {
 
   const today = format(new Date(), "EEEE, dd 'de' MMMM 'de' yyyy", { locale: ptBR });
 
+  // Camera handlers for Scaffold
+  const startScaffoldCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      scaffoldStreamRef.current = stream;
+      if (scaffoldVideoRef.current) {
+        scaffoldVideoRef.current.srcObject = stream;
+      }
+      setShowScaffoldCamera(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+    }
+  };
+
+  const stopScaffoldCamera = () => {
+    if (scaffoldStreamRef.current) {
+      scaffoldStreamRef.current.getTracks().forEach(track => track.stop());
+      scaffoldStreamRef.current = null;
+    }
+    setShowScaffoldCamera(false);
+  };
+
+  const captureScaffoldPhoto = () => {
+    if (scaffoldVideoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = scaffoldVideoRef.current.videoWidth;
+      canvas.height = scaffoldVideoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(scaffoldVideoRef.current, 0, 0);
+        // Add timestamp
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+        ctx.fillStyle = 'white';
+        ctx.font = '14px sans-serif';
+        ctx.fillText(`Andaime - ${new Date().toLocaleString('pt-BR')}`, 10, canvas.height - 15);
+        const photoData = canvas.toDataURL('image/jpeg', 0.8);
+        setScaffoldPhoto(photoData);
+        stopScaffoldCamera();
+      }
+    }
+  };
+
+  // Camera handlers for PPE
+  const startPpeCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      ppeStreamRef.current = stream;
+      if (ppeVideoRef.current) {
+        ppeVideoRef.current.srcObject = stream;
+      }
+      setShowPpeCamera(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+    }
+  };
+
+  const stopPpeCamera = () => {
+    if (ppeStreamRef.current) {
+      ppeStreamRef.current.getTracks().forEach(track => track.stop());
+      ppeStreamRef.current = null;
+    }
+    setShowPpeCamera(false);
+  };
+
+  const capturePpePhoto = () => {
+    if (ppeVideoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = ppeVideoRef.current.videoWidth;
+      canvas.height = ppeVideoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(ppeVideoRef.current, 0, 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+        ctx.fillStyle = 'white';
+        ctx.font = '14px sans-serif';
+        ctx.fillText(`EPI - ${new Date().toLocaleString('pt-BR')}`, 10, canvas.height - 15);
+        const photoData = canvas.toDataURL('image/jpeg', 0.8);
+        setPpePhoto(photoData);
+        stopPpeCamera();
+      }
+    }
+  };
+
+  // Camera handlers for Service
+  const startServiceCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      serviceStreamRef.current = stream;
+      if (serviceVideoRef.current) {
+        serviceVideoRef.current.srcObject = stream;
+      }
+      setShowServiceCamera(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+    }
+  };
+
+  const stopServiceCamera = () => {
+    if (serviceStreamRef.current) {
+      serviceStreamRef.current.getTracks().forEach(track => track.stop());
+      serviceStreamRef.current = null;
+    }
+    setShowServiceCamera(false);
+  };
+
+  const captureServicePhoto = () => {
+    if (serviceVideoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = serviceVideoRef.current.videoWidth;
+      canvas.height = serviceVideoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(serviceVideoRef.current, 0, 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+        ctx.fillStyle = 'white';
+        ctx.font = '14px sans-serif';
+        ctx.fillText(`Serviço - ${new Date().toLocaleString('pt-BR')}`, 10, canvas.height - 15);
+        const photoData = canvas.toDataURL('image/jpeg', 0.8);
+        setServicePhotos(prev => [...prev, photoData]);
+        stopServiceCamera();
+      }
+    }
+  };
+
+  const handleScaffoldChecklistChange = (key: keyof ScaffoldChecklist, value: boolean) => {
+    setScaffoldChecklist(prev => ({ ...prev, [key]: value }));
+  };
+
+  // Check if scaffold validation is complete
+  const isScaffoldComplete = () => {
+    if (workAtHeight === false) return true;
+    return scaffoldPhoto && scaffoldPhotoSource && scaffoldApproval !== 'pending';
+  };
+
+  // Check if scaffold is blocking (required but not approved by supervisor)
+  const isScaffoldBlocking = () => {
+    if (workAtHeight === false) return false;
+    if (!isSupervisor && scaffoldApproval === 'pending') return true;
+    if (scaffoldApproval === 'rejected') return true;
+    return false;
+  };
+
+  // Check if form can be finalized
+  const canFinalize = () => {
+    const scaffoldOk = workAtHeight === false || scaffoldApproval === 'approved';
+    const ppeOk = !!ppePhoto;
+    const servicesOk = servicePhotos.length > 0 && serviceDescription.trim().length > 0;
+    const signatureOk = responsibleName.trim() && signatureConfirmed;
+    return scaffoldOk && ppeOk && servicesOk && signatureOk;
+  };
+
+  const handleSubmit = () => {
+    console.log('Daily Log submitted:', {
+      rdoId: rdo.id,
+      date: new Date().toISOString(),
+      workAtHeight,
+      scaffold: workAtHeight ? {
+        photo: scaffoldPhoto,
+        photoSource: scaffoldPhotoSource,
+        checklist: scaffoldChecklist,
+        approval: scaffoldApproval,
+        approvedBy: isSupervisor ? currentUser.name : null,
+      } : null,
+      ppe: { photo: ppePhoto },
+      services: {
+        photos: servicePhotos,
+        description: serviceDescription,
+      },
+      signature: {
+        name: responsibleName,
+        confirmed: signatureConfirmed,
+        timestamp: new Date().toISOString(),
+      },
+    });
+    navigate(`/rdos/${rdo.id}`);
+  };
+
+  // Step indicator
+  const steps = [
+    { key: 'overview', label: 'Início' },
+    ...(workAtHeight ? [{ key: 'scaffold', label: 'Andaime' }] : []),
+    { key: 'ppe', label: 'EPI' },
+    { key: 'services', label: 'Serviços' },
+    { key: 'signature', label: 'Assinatura' },
+  ];
+
   return (
     <AppLayout title="Novo Registro Diário">
-      <div className="animate-fade-in">
+      <div className="animate-fade-in min-h-[calc(100vh-180px)] flex flex-col">
         {/* Project Context Header */}
         <div className="px-4 py-3 bg-accent/10 border-b border-accent/20">
           <p className="text-xs text-accent font-semibold uppercase">Obra</p>
           <p className="font-bold text-foreground">{rdo.client}</p>
           <p className="text-sm text-muted-foreground">
-            {rdo.location.city}/{rdo.location.state}
+            {rdo.location.city}/{rdo.location.state} • {today}
           </p>
         </div>
 
-        <div className="px-4 py-4 space-y-4">
-          {/* Today's Date */}
-          <div className="touch-card">
-            <div className="flex items-center gap-3">
-              <Clock className="w-6 h-6 text-accent" />
-              <div>
-                <p className="text-sm text-muted-foreground">Data do Registro</p>
-                <p className="font-semibold text-foreground capitalize">{today}</p>
+        {/* Step Indicator */}
+        {step !== 'overview' && step !== 'confirm' && (
+          <div className="px-4 py-2 bg-muted/30 border-b flex items-center gap-2 overflow-x-auto">
+            {steps.map((s, i) => (
+              <div key={s.key} className="flex items-center gap-1 shrink-0">
+                <span className={cn(
+                  "text-xs px-2 py-1 rounded-full",
+                  step === s.key ? "bg-accent text-accent-foreground font-medium" : "bg-muted text-muted-foreground"
+                )}>
+                  {s.label}
+                </span>
+                {i < steps.length - 1 && <ChevronRight className="w-3 h-3 text-muted-foreground" />}
               </div>
-            </div>
+            ))}
           </div>
+        )}
 
-          {/* Daily Log Focus Areas */}
-          <div className="touch-card border-accent border-2">
-            <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
-              <FileText className="w-5 h-5 text-accent" />
-              Estrutura do Registro Diário
-            </h3>
-            <p className="text-sm text-muted-foreground mb-4">
-              O registro diário foca na documentação da execução, segurança e serviços realizados.
-            </p>
-            
-            <div className="space-y-3">
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/20">
-                <HardHat className="w-5 h-5 text-warning shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground text-sm">Evidência de Segurança (EPI)</p>
-                  <p className="text-xs text-muted-foreground">Fotos obrigatórias da equipe com EPI</p>
-                </div>
+        {/* Step: Overview */}
+        {step === 'overview' && (
+          <div className="flex-1 px-4 py-6 flex flex-col">
+            <div className="text-center mb-6">
+              <div className="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
+                <FileText className="w-8 h-8 text-accent" />
               </div>
-              
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-info/10 border border-info/20">
-                <Camera className="w-5 h-5 text-info shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground text-sm">Fotos do Serviço</p>
-                  <p className="text-xs text-muted-foreground">Documentação visual da execução</p>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 border border-border">
-                <FileText className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground text-sm">Descrição dos Serviços</p>
-                  <p className="text-xs text-muted-foreground">Detalhamento das atividades executadas</p>
-                </div>
-              </div>
-              
-              <div className="flex items-start gap-3 p-3 rounded-lg bg-primary/10 border border-primary/20">
-                <PenLine className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-foreground text-sm">Assinatura Digital</p>
-                  <p className="text-xs text-muted-foreground">Assinatura obrigatória do responsável</p>
-                </div>
-              </div>
+              <h2 className="text-xl font-bold text-foreground mb-2">Registro Diário</h2>
+              <p className="text-muted-foreground text-sm">
+                Documentação de execução, segurança e serviços
+              </p>
             </div>
 
-            <Button variant="accent" className="w-full mt-4">
-              <FileText className="w-4 h-4 mr-2" />
-              Iniciar Registro Diário
-            </Button>
-          </div>
+            {/* Work at Height Question */}
+            <div className="touch-card border-info border-2 mb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Construction className="w-5 h-5 text-info" />
+                <span className="font-semibold">Trabalho em Altura</span>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Há trabalho em altura envolvido hoje? (andaimes, escadas, plataformas)
+              </p>
+              <div className="flex gap-3">
+                <Button
+                  variant={workAtHeight === true ? "default" : "outline"}
+                  className={cn("flex-1", workAtHeight === true && "bg-info hover:bg-info/90")}
+                  onClick={() => setWorkAtHeight(true)}
+                >
+                  Sim
+                </Button>
+                <Button
+                  variant={workAtHeight === false ? "default" : "outline"}
+                  className="flex-1"
+                  onClick={() => setWorkAtHeight(false)}
+                >
+                  Não
+                </Button>
+              </div>
+            </div>
 
-          {/* Back Button */}
-          <Button 
-            variant="outline" 
-            className="w-full"
-            onClick={() => navigate(`/rdos/${rdo.id}`)}
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Voltar ao RDO
-          </Button>
-        </div>
+            {/* Structure Preview */}
+            <div className="touch-card bg-muted/30 mb-4">
+              <h4 className="font-semibold text-foreground mb-3 text-sm">Etapas do Registro:</h4>
+              <div className="space-y-2">
+                {workAtHeight && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Construction className="w-4 h-4 text-info" />
+                    <span>Validação Visual de Andaime</span>
+                    <span className="text-xs bg-info/20 text-info px-2 py-0.5 rounded">Obrigatório</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-sm">
+                  <HardHat className="w-4 h-4 text-warning" />
+                  <span>Evidência de EPI</span>
+                  <span className="text-xs bg-warning/20 text-warning px-2 py-0.5 rounded">Obrigatório</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Camera className="w-4 h-4 text-accent" />
+                  <span>Fotos e Descrição dos Serviços</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <PenLine className="w-4 h-4 text-primary" />
+                  <span>Assinatura Digital</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-auto space-y-3">
+              <Button 
+                variant="accent" 
+                className="w-full" 
+                size="lg"
+                disabled={workAtHeight === null}
+                onClick={() => setStep(workAtHeight ? 'scaffold' : 'ppe')}
+              >
+                Iniciar Registro
+                <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => navigate(`/rdos/${rdo.id}`)}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar ao RDO
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step: Scaffold Visual Validation */}
+        {step === 'scaffold' && (
+          <div className="flex-1 px-4 py-6 flex flex-col">
+            <div className="flex items-center gap-2 mb-4">
+              <Construction className="w-6 h-6 text-info" />
+              <h2 className="text-lg font-bold text-foreground">Validação Visual de Andaime</h2>
+            </div>
+
+            {/* Warning about supervisor approval */}
+            {!isSupervisor && (
+              <div className="mb-4 p-3 rounded-lg bg-warning/10 border border-warning/20">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-5 h-5 text-warning shrink-0 mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium text-warning">Aprovação de Supervisor Necessária</p>
+                    <p className="text-muted-foreground text-xs mt-1">
+                      A validação visual do andaime deve ser aprovada por um Supervisor. 
+                      O registro ficará bloqueado até a aprovação.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-4 flex-1 overflow-y-auto">
+              {/* Photo Source Selection */}
+              <div className="space-y-2">
+                <Label>Fonte da Foto *</Label>
+                <Select value={scaffoldPhotoSource} onValueChange={(v) => setScaffoldPhotoSource(v as PhotoSource)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione a origem" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="internal">
+                      <span className="flex items-center gap-2">
+                        <Users className="w-4 h-4" />
+                        Equipe Interna
+                      </span>
+                    </SelectItem>
+                    <SelectItem value="third_party">
+                      <span className="flex items-center gap-2">
+                        <Shield className="w-4 h-4" />
+                        Equipe Terceirizada
+                      </span>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Scaffold Photo */}
+              <div className={cn(
+                "touch-card border-l-4",
+                scaffoldPhoto ? "border-l-success" : "border-l-destructive"
+              )}>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-semibold">Foto do Andaime Montado *</span>
+                  <span className={cn(
+                    "text-xs font-bold px-2 py-1 rounded",
+                    scaffoldPhoto ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"
+                  )}>
+                    {scaffoldPhoto ? "FOTO ✓" : "OBRIGATÓRIA"}
+                  </span>
+                </div>
+
+                {showScaffoldCamera ? (
+                  <div className="relative rounded-lg overflow-hidden bg-black">
+                    <video 
+                      ref={scaffoldVideoRef}
+                      autoPlay 
+                      playsInline 
+                      muted
+                      className="w-full aspect-video object-cover"
+                    />
+                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-4">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="bg-black/50 text-white"
+                        onClick={stopScaffoldCamera}
+                      >
+                        <XCircle className="w-6 h-6" />
+                      </Button>
+                      <Button 
+                        variant="accent"
+                        onClick={captureScaffoldPhoto}
+                        className="px-6"
+                      >
+                        <Camera className="w-5 h-5 mr-2" />
+                        Capturar
+                      </Button>
+                    </div>
+                  </div>
+                ) : scaffoldPhoto ? (
+                  <div className="relative">
+                    <img 
+                      src={scaffoldPhoto} 
+                      alt="Foto Andaime" 
+                      className="w-full aspect-video object-cover rounded-lg"
+                    />
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      className="absolute top-2 right-2"
+                      onClick={() => {
+                        setScaffoldPhoto(null);
+                        setScaffoldApproval('pending');
+                      }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={startScaffoldCamera}
+                  >
+                    <ImagePlus className="w-5 h-5 mr-2" />
+                    Tirar foto do andaime
+                  </Button>
+                )}
+              </div>
+
+              {/* Scaffold Checklist */}
+              <div className="touch-card">
+                <p className="font-semibold mb-3">Checklist de Segurança</p>
+                <div className="space-y-3">
+                  {scaffoldItems.map(({ key, label }) => (
+                    <div key={key} className="flex items-center gap-3">
+                      <Checkbox
+                        id={`scaffold-${key}`}
+                        checked={scaffoldChecklist[key]}
+                        onCheckedChange={(checked) => handleScaffoldChecklistChange(key, checked as boolean)}
+                      />
+                      <Label htmlFor={`scaffold-${key}`} className="cursor-pointer">{label}</Label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Supervisor Approval Section */}
+              {isSupervisor && scaffoldPhoto && (
+                <div className="touch-card border-2 border-primary">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Shield className="w-5 h-5 text-primary" />
+                    <span className="font-semibold">Aprovação do Supervisor</span>
+                  </div>
+                  
+                  <div className="flex gap-3 mb-3">
+                    <Button
+                      variant={scaffoldApproval === 'approved' ? "default" : "outline"}
+                      className={cn("flex-1", scaffoldApproval === 'approved' && "bg-success hover:bg-success/90")}
+                      onClick={() => setScaffoldApproval('approved')}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-2" />
+                      Aprovar
+                    </Button>
+                    <Button
+                      variant={scaffoldApproval === 'rejected' ? "destructive" : "outline"}
+                      className="flex-1"
+                      onClick={() => setScaffoldApproval('rejected')}
+                    >
+                      <XCircle className="w-4 h-4 mr-2" />
+                      Rejeitar
+                    </Button>
+                  </div>
+
+                  {scaffoldApproval === 'rejected' && (
+                    <div className="space-y-2">
+                      <Label>Motivo da Rejeição *</Label>
+                      <Textarea
+                        placeholder="Descreva o motivo da rejeição..."
+                        value={scaffoldRejectionReason}
+                        onChange={(e) => setScaffoldRejectionReason(e.target.value)}
+                        className="min-h-[80px]"
+                      />
+                    </div>
+                  )}
+
+                  {scaffoldApproval === 'approved' && (
+                    <div className="p-3 rounded-lg bg-success/10 border border-success/20">
+                      <p className="text-sm text-success font-medium flex items-center gap-2">
+                        <CheckCircle className="w-4 h-4" />
+                        Aprovado por: {currentUser.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {new Date().toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Non-supervisor pending approval message */}
+              {!isSupervisor && scaffoldPhoto && (
+                <div className="touch-card bg-muted/50 border-2 border-dashed border-warning">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Loader2 className="w-5 h-5 text-warning animate-spin" />
+                    <span className="font-semibold text-warning">Aguardando Aprovação</span>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    A validação visual do andaime foi registrada. Um Supervisor precisa aprovar 
+                    para que o registro diário possa ser finalizado.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <Button 
+                variant="accent" 
+                className="w-full" 
+                size="lg"
+                disabled={!scaffoldPhoto || !scaffoldPhotoSource || (scaffoldApproval === 'rejected')}
+                onClick={() => setStep('ppe')}
+              >
+                {scaffoldApproval === 'pending' && !isSupervisor ? 'Continuar (Pendente Aprovação)' : 'Próximo: EPI'}
+                <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => setStep('overview')}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step: PPE */}
+        {step === 'ppe' && (
+          <div className="flex-1 px-4 py-6 flex flex-col">
+            <div className="flex items-center gap-2 mb-4">
+              <HardHat className="w-6 h-6 text-warning" />
+              <h2 className="text-lg font-bold text-foreground">Evidência de EPI</h2>
+            </div>
+
+            <div className="space-y-4 flex-1 overflow-y-auto">
+              <div className={cn(
+                "touch-card border-l-4",
+                ppePhoto ? "border-l-success" : "border-l-destructive"
+              )}>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-semibold">Foto da Equipe com EPI *</span>
+                  <span className={cn(
+                    "text-xs font-bold px-2 py-1 rounded",
+                    ppePhoto ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"
+                  )}>
+                    {ppePhoto ? "FOTO ✓" : "OBRIGATÓRIA"}
+                  </span>
+                </div>
+
+                {showPpeCamera ? (
+                  <div className="relative rounded-lg overflow-hidden bg-black">
+                    <video 
+                      ref={ppeVideoRef}
+                      autoPlay 
+                      playsInline 
+                      muted
+                      className="w-full aspect-video object-cover"
+                    />
+                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-4">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="bg-black/50 text-white"
+                        onClick={stopPpeCamera}
+                      >
+                        <XCircle className="w-6 h-6" />
+                      </Button>
+                      <Button 
+                        variant="accent"
+                        onClick={capturePpePhoto}
+                        className="px-6"
+                      >
+                        <Camera className="w-5 h-5 mr-2" />
+                        Capturar
+                      </Button>
+                    </div>
+                  </div>
+                ) : ppePhoto ? (
+                  <div className="relative">
+                    <img 
+                      src={ppePhoto} 
+                      alt="Foto EPI" 
+                      className="w-full aspect-video object-cover rounded-lg"
+                    />
+                    <Button
+                      variant="destructive"
+                      size="icon"
+                      className="absolute top-2 right-2"
+                      onClick={() => setPpePhoto(null)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button 
+                    variant="outline" 
+                    className="w-full"
+                    onClick={startPpeCamera}
+                  >
+                    <ImagePlus className="w-5 h-5 mr-2" />
+                    Tirar foto da equipe com EPI
+                  </Button>
+                )}
+
+                {!ppePhoto && (
+                  <div className="mt-3 p-2 rounded bg-destructive/10 border border-destructive/20">
+                    <p className="text-xs text-destructive font-medium">
+                      ⚠️ Foto de EPI é obrigatória todos os dias
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <Button 
+                variant="accent" 
+                className="w-full" 
+                size="lg"
+                disabled={!ppePhoto}
+                onClick={() => setStep('services')}
+              >
+                Próximo: Serviços
+                <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => setStep(workAtHeight ? 'scaffold' : 'overview')}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step: Services */}
+        {step === 'services' && (
+          <div className="flex-1 px-4 py-6 flex flex-col">
+            <div className="flex items-center gap-2 mb-4">
+              <Camera className="w-6 h-6 text-accent" />
+              <h2 className="text-lg font-bold text-foreground">Serviços Executados</h2>
+            </div>
+
+            <div className="space-y-4 flex-1 overflow-y-auto">
+              {/* Service Photos */}
+              <div className="touch-card">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-semibold">Fotos do Serviço *</span>
+                  <span className="text-xs text-muted-foreground">{servicePhotos.length} foto(s)</span>
+                </div>
+
+                {showServiceCamera ? (
+                  <div className="relative rounded-lg overflow-hidden bg-black">
+                    <video 
+                      ref={serviceVideoRef}
+                      autoPlay 
+                      playsInline 
+                      muted
+                      className="w-full aspect-video object-cover"
+                    />
+                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-4">
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="bg-black/50 text-white"
+                        onClick={stopServiceCamera}
+                      >
+                        <XCircle className="w-6 h-6" />
+                      </Button>
+                      <Button 
+                        variant="accent"
+                        onClick={captureServicePhoto}
+                        className="px-6"
+                      >
+                        <Camera className="w-5 h-5 mr-2" />
+                        Capturar
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {servicePhotos.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 mb-3">
+                        {servicePhotos.map((photo, index) => (
+                          <div key={index} className="relative">
+                            <img 
+                              src={photo} 
+                              alt={`Serviço ${index + 1}`} 
+                              className="w-full aspect-video object-cover rounded-lg"
+                            />
+                            <Button
+                              variant="destructive"
+                              size="icon"
+                              className="absolute top-1 right-1 w-6 h-6"
+                              onClick={() => setServicePhotos(prev => prev.filter((_, i) => i !== index))}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={startServiceCamera}
+                    >
+                      <ImagePlus className="w-5 h-5 mr-2" />
+                      {servicePhotos.length > 0 ? 'Adicionar mais fotos' : 'Tirar foto do serviço'}
+                    </Button>
+                  </>
+                )}
+              </div>
+
+              {/* Service Description */}
+              <div className="space-y-2">
+                <Label>Descrição dos Serviços Executados *</Label>
+                <Textarea
+                  placeholder="Descreva detalhadamente os serviços realizados hoje..."
+                  value={serviceDescription}
+                  onChange={(e) => setServiceDescription(e.target.value)}
+                  className="min-h-[120px]"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <Button 
+                variant="accent" 
+                className="w-full" 
+                size="lg"
+                disabled={servicePhotos.length === 0 || !serviceDescription.trim()}
+                onClick={() => setStep('signature')}
+              >
+                Próximo: Assinatura
+                <ChevronRight className="w-5 h-5 ml-2" />
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => setStep('ppe')}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Step: Signature */}
+        {step === 'signature' && (
+          <div className="flex-1 px-4 py-6 flex flex-col">
+            <div className="flex items-center gap-2 mb-4">
+              <PenLine className="w-6 h-6 text-primary" />
+              <h2 className="text-lg font-bold text-foreground">Assinatura Digital</h2>
+            </div>
+
+            {/* Scaffold Blocking Warning */}
+            {isScaffoldBlocking() && (
+              <div className="mb-4 p-3 rounded-lg bg-destructive/10 border border-destructive/20">
+                <div className="flex items-start gap-2">
+                  <Lock className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                  <div className="text-sm">
+                    <p className="font-medium text-destructive">Registro Bloqueado</p>
+                    <p className="text-muted-foreground text-xs mt-1">
+                      {scaffoldApproval === 'rejected' 
+                        ? 'A validação do andaime foi rejeitada. Corrija os problemas antes de continuar.'
+                        : 'A validação visual do andaime aguarda aprovação de um Supervisor.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-4 flex-1 overflow-y-auto">
+              {/* Summary */}
+              <div className="touch-card bg-muted/30">
+                <h4 className="font-semibold mb-3 text-sm">Resumo do Registro</h4>
+                <div className="space-y-2 text-sm">
+                  {workAtHeight && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">Andaime</span>
+                      <span className={cn(
+                        "font-medium",
+                        scaffoldApproval === 'approved' ? "text-success" :
+                        scaffoldApproval === 'rejected' ? "text-destructive" : "text-warning"
+                      )}>
+                        {scaffoldApproval === 'approved' ? 'Aprovado ✓' :
+                         scaffoldApproval === 'rejected' ? 'Rejeitado ✗' : 'Pendente'}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">EPI</span>
+                    <span className="text-success font-medium">Registrado ✓</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Fotos de Serviço</span>
+                    <span className="font-medium">{servicePhotos.length} foto(s)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signature Input */}
+              <div className="touch-card border-2 border-primary">
+                <div className="space-y-3">
+                  <div className="space-y-2">
+                    <Label>Nome Completo do Responsável *</Label>
+                    <input
+                      type="text"
+                      value={responsibleName}
+                      onChange={(e) => setResponsibleName(e.target.value)}
+                      placeholder="Digite seu nome completo"
+                      className="w-full px-3 py-2 border border-border rounded-lg bg-background text-foreground"
+                    />
+                  </div>
+                  
+                  <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50">
+                    <Checkbox
+                      id="signatureConfirm"
+                      checked={signatureConfirmed}
+                      onCheckedChange={(checked) => setSignatureConfirmed(checked as boolean)}
+                      disabled={isScaffoldBlocking()}
+                    />
+                    <Label htmlFor="signatureConfirm" className="cursor-pointer text-sm leading-relaxed">
+                      Confirmo que todas as informações prestadas neste registro são verdadeiras e 
+                      assumo responsabilidade pela veracidade dos dados registrados.
+                    </Label>
+                  </div>
+
+                  {responsibleName && signatureConfirmed && !isScaffoldBlocking() && (
+                    <div className="p-3 rounded-lg bg-success/10 border border-success/20">
+                      <p className="text-sm text-success font-medium">
+                        ✓ Assinado digitalmente por: {responsibleName}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {new Date().toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <Button 
+                variant="default" 
+                className="w-full" 
+                size="lg"
+                disabled={!canFinalize()}
+                onClick={handleSubmit}
+              >
+                <CheckCircle className="w-5 h-5 mr-2" />
+                Finalizar Registro Diário
+              </Button>
+              <Button 
+                variant="outline" 
+                className="w-full"
+                onClick={() => setStep('services')}
+              >
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Voltar
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   );
