@@ -196,7 +196,7 @@ export default function DailyRecordDetail() {
                     </p>
                   </div>
                 </div>
-                <Link to={`/rdos/${rdo.id}/records/${record.id}/photos/epi`}>
+                <Link to={`/rdos/${rdo.id}/daily-record/${record.id}/photos/epi`}>
                   <Button variant={hasEpiPhotos ? "ghost" : "outline"} size="sm">
                     <Camera className="w-4 h-4 mr-1" />
                     {hasEpiPhotos ? 'Ver' : 'Enviar'}
@@ -223,7 +223,7 @@ export default function DailyRecordDetail() {
                     </p>
                   </div>
                 </div>
-                <Link to={`/rdos/${rdo.id}/records/${record.id}/photos/service`}>
+                <Link to={`/rdos/${rdo.id}/daily-record/${record.id}/photos/service`}>
                   <Button variant={hasServicePhotos ? "ghost" : "outline"} size="sm">
                     <Camera className="w-4 h-4 mr-1" />
                     {hasServicePhotos ? 'Ver' : 'Enviar'}

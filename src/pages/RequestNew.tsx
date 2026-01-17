@@ -80,7 +80,7 @@ export default function RequestNew() {
     });
     // Navigate back to daily record or requests list
     if (dailyRecord) {
-      navigate(`/rdos/${rdoId}/records/${dailyRecordId}`);
+      navigate(`/rdos/${rdoId}/daily-record/${dailyRecordId}`);
     } else {
       navigate('/requests');
     }
@@ -101,7 +101,7 @@ export default function RequestNew() {
         {rdo && dailyRecord && (
           <div className="px-4 py-3 bg-accent/10 border-b border-accent/20">
             <Link 
-              to={`/rdos/${rdo.id}/records/${dailyRecord.id}`} 
+              to={`/rdos/${rdo.id}/daily-record/${dailyRecord.id}`} 
               className="flex items-center gap-2 text-accent text-sm mb-1"
             >
               <ArrowLeft className="w-4 h-4" />
