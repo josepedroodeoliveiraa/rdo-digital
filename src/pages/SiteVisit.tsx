@@ -120,6 +120,9 @@ export default function SiteVisit() {
   const [supervisorSignature, setSupervisorSignature] = useState('');
   const [signatureConfirmed, setSignatureConfirmed] = useState(false);
   const [alertsGenerated, setAlertsGenerated] = useState<string[]>([]);
+  
+  // Scaffold Override State
+  const [scaffoldOverridesPrevious, setScaffoldOverridesPrevious] = useState(false);
 
   const { 
     latitude, longitude, accuracy, error: geoError, loading: geoLoading, refresh: refreshLocation 
@@ -290,15 +293,26 @@ export default function SiteVisit() {
   };
 
   // Generate alerts for non-compliant items
-  const generateAlerts = (): string[] => {
-    const alerts: string[] = [];
+  const generateAlerts = (): { message: string; level: 'warning' | 'critical' }[] => {
+    const alerts: { message: string; level: 'warning' | 'critical' }[] = [];
     if (getPpeStatus() === 'non_compliant') {
-      alerts.push('EPI Não Conforme - Equipe sem equipamentos de proteção adequados');
+      alerts.push({ 
+        message: 'EPI Não Conforme - Equipe sem equipamentos de proteção adequados', 
+        level: 'critical' 
+      });
     }
     if (getScaffoldStatus() === 'non_compliant') {
-      alerts.push('Andaime Não Conforme - Verificação de segurança reprovada');
+      alerts.push({ 
+        message: 'ALERTA CRÍTICO: Andaime Não Conforme - Validação presencial reprovada pelo Supervisor. Aprovações anteriores foram INVALIDADAS.', 
+        level: 'critical' 
+      });
     }
     return alerts;
+  };
+
+  // Check if scaffold override warning should be shown
+  const shouldShowScaffoldOverride = () => {
+    return scaffoldCompliance === 'non_compliant' && scaffoldPhoto;
   };
 
   // Check if visit can be finalized
@@ -308,11 +322,24 @@ export default function SiteVisit() {
 
   const handleConfirmVisit = () => {
     const alerts = generateAlerts();
-    setAlertsGenerated(alerts);
+    setAlertsGenerated(alerts.map(a => a.message));
     
     // Log alerts to console (would be sent to backend in production)
     if (alerts.length > 0) {
       console.log('🚨 ALERTAS GERADOS:', alerts);
+      
+      // Critical scaffold alert - override previous approvals
+      const criticalScaffoldAlert = alerts.find(a => a.level === 'critical' && a.message.includes('Andaime'));
+      if (criticalScaffoldAlert) {
+        console.log('⛔ ALERTA CRÍTICO DE ANDAIME:', {
+          message: criticalScaffoldAlert.message,
+          action: 'INVALIDANDO aprovações visuais anteriores',
+          rdoId: selectedRDO?.id,
+          supervisorId: currentUser.id,
+          timestamp: new Date().toISOString(),
+        });
+        setScaffoldOverridesPrevious(true);
+      }
     }
 
     console.log('Site visit confirmed:', {
@@ -329,11 +356,13 @@ export default function SiteVisit() {
         photo: ppePhoto ? 'captured' : null,
         classification: ppeCompliance,
       },
-      scaffoldCompliance: {
+      scaffoldOnsiteValidation: {
         status: getScaffoldStatus(),
         checklist: scaffoldChecklist,
         photo: scaffoldPhoto ? 'captured' : null,
         classification: scaffoldCompliance,
+        overridesPreviousApproval: scaffoldCompliance === 'non_compliant',
+        isCriticalAlert: scaffoldCompliance === 'non_compliant',
       },
       overallStatus,
       finalObservations,
@@ -786,34 +815,45 @@ export default function SiteVisit() {
                 )}
               </div>
 
-              {/* Scaffold Safety Section - MANDATORY WHEN APPLICABLE */}
+              {/* Scaffold Onsite Validation - MANDATORY SECTION */}
               <div className={cn(
                 "touch-card border-l-4",
                 scaffoldCompliance === 'not_applicable' ? "border-l-muted-foreground" :
-                scaffoldPhoto ? "border-l-success" : "border-l-destructive"
+                scaffoldCompliance === 'non_compliant' ? "border-l-destructive" :
+                scaffoldPhoto ? "border-l-success" : "border-l-warning"
               )}>
-                <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <Construction className={cn(
                       "w-5 h-5",
                       scaffoldCompliance === 'not_applicable' ? "text-muted-foreground" :
-                      scaffoldPhoto ? "text-success" : "text-destructive"
+                      scaffoldCompliance === 'non_compliant' ? "text-destructive" :
+                      scaffoldPhoto ? "text-success" : "text-warning"
                     )} />
-                    <span className="font-semibold">Verificação de Andaimes / Trabalho em Altura</span>
+                    <span className="font-semibold">Validação Presencial de Andaime</span>
                   </div>
                   {scaffoldCompliance && scaffoldCompliance !== 'not_applicable' && (
                     <span className={cn(
                       "text-xs font-bold px-2 py-1 rounded",
+                      scaffoldCompliance === 'non_compliant' ? "bg-destructive text-destructive-foreground" :
                       scaffoldPhoto ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"
                     )}>
-                      {scaffoldPhoto ? "FOTO ✓" : "FOTO OBRIGATÓRIA"}
+                      {scaffoldCompliance === 'non_compliant' ? "⚠️ NÃO CONFORME" : scaffoldPhoto ? "FOTO ✓" : "FOTO OBRIGATÓRIA"}
                     </span>
                   )}
+                </div>
+
+                {/* Onsite Validation Info Banner */}
+                <div className="mb-4 p-2 rounded bg-info/10 border border-info/20">
+                  <p className="text-xs text-info font-medium">
+                    📍 Validação realizada presencialmente durante a visita do Supervisor.
+                    Esta avaliação pode INVALIDAR aprovações visuais anteriores.
+                  </p>
                 </div>
                 
                 {/* Scaffold Applicability */}
                 <div className="space-y-3 mb-4">
-                  <Label>Classificação *</Label>
+                  <Label>Classificação da Validação Presencial *</Label>
                   <Select value={scaffoldCompliance} onValueChange={(v) => setScaffoldCompliance(v as ScaffoldCompliance)}>
                     <SelectTrigger className={cn(
                       scaffoldCompliance === 'compliant' && "border-success text-success",
@@ -826,7 +866,7 @@ export default function SiteVisit() {
                       <SelectItem value="not_applicable">
                         <span className="flex items-center gap-2">
                           <span className="text-muted-foreground">—</span>
-                          Não Aplicável
+                          Não Aplicável (sem trabalho em altura)
                         </span>
                       </SelectItem>
                       <SelectItem value="compliant">
@@ -838,13 +878,34 @@ export default function SiteVisit() {
                       <SelectItem value="non_compliant">
                         <span className="flex items-center gap-2">
                           <XCircle className="w-4 h-4 text-destructive" />
-                          Não Conforme
+                          Não Conforme (gera alerta crítico)
                         </span>
                       </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
 
+                {/* Critical Override Warning when Non-Compliant */}
+                {scaffoldCompliance === 'non_compliant' && (
+                  <div className="mb-4 p-3 rounded-lg bg-destructive border border-destructive">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-5 h-5 text-destructive-foreground shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold text-destructive-foreground text-sm">
+                          ⛔ ALERTA CRÍTICO DE SEGURANÇA
+                        </p>
+                        <p className="text-destructive-foreground/90 text-xs mt-1">
+                          Esta classificação irá:
+                        </p>
+                        <ul className="text-destructive-foreground/90 text-xs mt-1 space-y-1 ml-2">
+                          <li>• Gerar um alerta crítico de segurança</li>
+                          <li>• INVALIDAR qualquer aprovação visual anterior do andaime</li>
+                          <li>• Bloquear registros diários até nova validação aprovada</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* Show checklist and photo only if applicable */}
                 {scaffoldCompliance && scaffoldCompliance !== 'not_applicable' && (
                   <>
