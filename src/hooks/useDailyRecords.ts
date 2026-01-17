@@ -172,17 +172,30 @@ export function useDailyRecords(rdoId: string) {
     return records.some(r => r.date.split('T')[0] === dateStr);
   }, [records]);
 
-  // Get today's date string
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Get today's date string (normalized to YYYY-MM-DD)
+  const todayStr = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, '0');
+    const day = String(now.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }, []);
+
+  // Helper to normalize any date to YYYY-MM-DD format
+  const normalizeDate = (dateStr: string): string => {
+    if (!dateStr) return '';
+    // Handle both ISO format (2024-01-15T10:00:00) and date-only (2024-01-15)
+    return dateStr.split('T')[0];
+  };
 
   // Check if today's record exists
   const hasTodayRecord = useMemo(() => {
-    return records.some(r => r.date.split('T')[0] === todayStr);
+    return records.some(r => normalizeDate(r.date) === todayStr);
   }, [records, todayStr]);
 
   // Get today's record if it exists
   const todayRecord = useMemo(() => {
-    return records.find(r => r.date.split('T')[0] === todayStr);
+    return records.find(r => normalizeDate(r.date) === todayStr);
   }, [records, todayStr]);
 
   return {
