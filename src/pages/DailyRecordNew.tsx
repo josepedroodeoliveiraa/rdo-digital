@@ -354,15 +354,22 @@ export default function DailyRecordNew() {
     const dailyLogData = {
       // CRITICAL: Project linking - every Daily Log MUST have a project_id
       project_id: rdo.id,
-      rdoId: rdo.id, // Redundant but explicit for clarity
+      rdoId: rdo.id,
       projectClient: rdo.client,
       projectLocation: `${rdo.location.city}/${rdo.location.state}`,
+      
+      // CRITICAL: Default status is 'active' - NOT draft or hidden
+      // Daily Log appears immediately in the Project Daily Log list
+      status: 'active' as const,
+      isFinalized: true, // Created logs are finalized and visible
       
       // Record metadata
       date: new Date().toISOString(),
       createdBy: currentUser.id,
       createdByName: currentUser.name,
       createdByRole: currentUser.role,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       
       // Content
       workAtHeight,
@@ -385,8 +392,9 @@ export default function DailyRecordNew() {
       },
     };
 
-    console.log('✅ Daily Log created with Project linking:', dailyLogData);
+    console.log('✅ Daily Log created as ACTIVE (immediately visible):', dailyLogData);
     console.log(`📎 Linked to Project: ${rdo.id} (${rdo.client})`);
+    console.log('📋 Status: active | Finalized: true');
     
     navigate(`/rdos/${rdo.id}`);
   };
