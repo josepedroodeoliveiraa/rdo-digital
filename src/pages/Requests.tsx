@@ -171,7 +171,7 @@ export default function Requests() {
                       <>
                         <span>•</span>
                         <Link 
-                          to={`/rdos/${rdo.id}/records/${dailyRecord.id}`}
+                          to={`/rdos/${rdo.id}/daily-record/${dailyRecord.id}`}
                           className="text-accent hover:underline"
                         >
                           Registro {format(new Date(dailyRecord.date), "dd/MM", { locale: ptBR })}

@@ -29,7 +29,7 @@ const App = () => (
           <Route path="/rdos" element={<RDOList />} />
           <Route path="/rdos/:id" element={<RDODetail />} />
           <Route path="/rdos/:id/daily-record/new" element={<DailyRecordNew />} />
-          <Route path="/rdos/:id/records/:recordId" element={<DailyRecordDetail />} />
+          <Route path="/rdos/:id/daily-record/:recordId" element={<DailyRecordDetail />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/requests/new" element={<RequestNew />} />

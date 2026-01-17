@@ -51,7 +51,7 @@ export default function DailyRecordNew() {
   
   // If today's record exists (from hook), redirect to it
   if (rdo && todayRecord) {
-    return <Navigate to={`/rdos/${rdo.id}/records/${todayRecord.id}`} replace />;
+    return <Navigate to={`/rdos/${rdo.id}/daily-record/${todayRecord.id}`} replace />;
   }
 
   // If no project context, show warning

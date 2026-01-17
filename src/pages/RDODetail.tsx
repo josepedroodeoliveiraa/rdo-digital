@@ -355,7 +355,7 @@ export default function RDODetail() {
                 if (todayRecord) {
                   // Today's record exists - open it instead
                   return (
-                    <Link to={`/rdos/${rdo.id}/records/${todayRecord.id}`}>
+                    <Link to={`/rdos/${rdo.id}/daily-record/${todayRecord.id}`}>
                       <Button variant="outline" size="sm">
                         <FileText className="w-4 h-4 mr-1" />
                         Abrir Registro de Hoje
@@ -444,7 +444,7 @@ export default function RDODetail() {
                   return (
                     <Link
                       key={record.id}
-                      to={`/rdos/${rdo.id}/records/${record.id}`}
+                      to={`/rdos/${rdo.id}/daily-record/${record.id}`}
                       className={cn(
                         "touch-card block border-l-4",
                         styles.borderColor
