@@ -1,7 +1,8 @@
 import { useParams, Link } from 'react-router-dom';
 import { 
   ArrowLeft, MapPin, Clock, CheckCircle, AlertTriangle, Ban,
-  Camera, Shield, Package, Plus, ChevronRight, Users, FileText, Wrench
+  Camera, Shield, Package, Plus, ChevronRight, Users, FileText, Wrench,
+  Search, Calendar
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { getDailyRecordStatus, getStatusStyles } from '@/lib/dailyRecordStatus';
 import { Request, RequestStatus } from '@/types';
+import { useDailyRecords } from '@/hooks/useDailyRecords';
 
 // Mock requests linked to daily records
 const mockRequests: Request[] = [
@@ -71,13 +73,112 @@ const urgencyLabels: Record<string, { label: string; className: string }> = {
 export default function DailyRecordDetail() {
   const { id: rdoId, recordId } = useParams();
   const rdo = mockRDOs.find(r => r.id === rdoId);
-  const record = rdo?.dailyRecords.find(dr => dr.id === recordId);
+  
+  // Use hook to get records from persistent store
+  const { getRecordById, records } = useDailyRecords(rdoId || '');
+  
+  // Try to find record in hook store first, then fallback to mock data
+  const record = getRecordById(recordId || '') || rdo?.dailyRecords.find(dr => dr.id === recordId);
 
-  if (!rdo || !record) {
+  // RDO not found
+  if (!rdo) {
+    return (
+      <AppLayout title="Projeto não encontrado">
+        <div className="animate-fade-in px-4 py-8">
+          <div className="touch-card text-center py-8 border-warning border-2">
+            <Search className="w-16 h-16 mx-auto mb-4 text-warning" />
+            <h2 className="text-xl font-bold text-foreground mb-2">
+              Projeto não encontrado
+            </h2>
+            <p className="text-muted-foreground mb-6">
+              O projeto solicitado não existe ou foi removido.
+            </p>
+            <div className="space-y-3">
+              <Link to="/rdos" className="block">
+                <Button variant="accent" className="w-full">
+                  Ver Todos os Projetos
+                </Button>
+              </Link>
+              <Link to="/" className="block">
+                <Button variant="outline" className="w-full">
+                  Voltar ao Início
+                </Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  // Record not found - show helpful message with options
+  if (!record) {
     return (
       <AppLayout title="Registro não encontrado">
-        <div className="flex items-center justify-center h-64">
-          <p className="text-muted-foreground">Registro diário não encontrado</p>
+        <div className="animate-fade-in px-4 py-8">
+          {/* Project Context */}
+          <div className="px-4 py-3 bg-accent/10 border-b border-accent/20 -mx-4 -mt-8 mb-6">
+            <Link to={`/rdos/${rdo.id}`} className="flex items-center gap-2 text-accent text-sm mb-1">
+              <ArrowLeft className="w-4 h-4" />
+              Voltar ao Projeto
+            </Link>
+            <p className="font-bold text-foreground">{rdo.client}</p>
+            <p className="text-sm text-muted-foreground">
+              {rdo.location.city}/{rdo.location.state}
+            </p>
+          </div>
+
+          <div className="touch-card text-center py-8 border-warning border-2">
+            <Calendar className="w-16 h-16 mx-auto mb-4 text-warning" />
+            <h2 className="text-xl font-bold text-foreground mb-2">
+              Registro Diário não encontrado
+            </h2>
+            <p className="text-muted-foreground mb-4">
+              O registro solicitado não existe ou foi removido.
+            </p>
+            <p className="text-sm text-muted-foreground mb-6">
+              ID buscado: <code className="bg-muted px-2 py-1 rounded">{recordId}</code>
+            </p>
+            
+            {records.length > 0 && (
+              <div className="mb-6">
+                <p className="text-sm font-medium text-foreground mb-3">
+                  Registros disponíveis para este projeto:
+                </p>
+                <div className="space-y-2 max-h-48 overflow-y-auto">
+                  {records.slice(0, 5).map(r => (
+                    <Link 
+                      key={r.id} 
+                      to={`/rdos/${rdo.id}/daily-record/${r.id}`}
+                      className="block p-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors text-left"
+                    >
+                      <p className="font-medium text-foreground">
+                        {format(new Date(r.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        ID: {r.id}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            <div className="space-y-3">
+              <Link to={`/rdos/${rdo.id}/daily-record/new`} className="block">
+                <Button variant="accent" className="w-full">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Criar Novo Registro
+                </Button>
+              </Link>
+              <Link to={`/rdos/${rdo.id}`} className="block">
+                <Button variant="outline" className="w-full">
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Voltar ao Projeto
+                </Button>
+              </Link>
+            </div>
+          </div>
         </div>
       </AppLayout>
     );
