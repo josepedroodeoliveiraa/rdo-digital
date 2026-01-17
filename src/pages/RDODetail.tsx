@@ -28,15 +28,8 @@ export default function RDODetail() {
   const {
     records: dailyRecords,
     todayRecord,
-    subscribe,
     recordCount
   } = useDailyRecords(id || '');
-
-  // Subscribe to updates for automatic refresh
-  useEffect(() => {
-    const unsubscribe = subscribe();
-    return unsubscribe;
-  }, [subscribe]);
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
 
