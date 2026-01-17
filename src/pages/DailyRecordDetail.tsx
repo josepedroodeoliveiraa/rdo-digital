@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   ArrowLeft, MapPin, Clock, CheckCircle, AlertTriangle, Ban,
   Camera, Shield, Package, Plus, ChevronRight, Users, FileText, Wrench,
-  Search, Calendar
+  Search, Calendar, X, ZoomIn
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { mockRDOs } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -73,6 +75,11 @@ const urgencyLabels: Record<string, { label: string; className: string }> = {
 export default function DailyRecordDetail() {
   const { id: rdoId, recordId } = useParams();
   const rdo = mockRDOs.find(r => r.id === rdoId);
+  
+  // Photo viewer modal state
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [photoViewerType, setPhotoViewerType] = useState<'epi' | 'service'>('epi');
+  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   
   // Use hook to get records from persistent store
   const { getRecordById, records } = useDailyRecords(rdoId || '');
@@ -195,6 +202,15 @@ export default function DailyRecordDetail() {
   const hasEpiPhotos = record.epiPhotos.length > 0;
   const hasServicePhotos = record.servicePhotos.length > 0;
 
+  // Get current photos for viewer
+  const currentPhotos = photoViewerType === 'epi' ? record.epiPhotos : record.servicePhotos;
+
+  const openPhotoViewer = (type: 'epi' | 'service', index = 0) => {
+    setPhotoViewerType(type);
+    setSelectedPhotoIndex(index);
+    setPhotoViewerOpen(true);
+  };
+
   return (
     <AppLayout title="Registro Diário">
       <div className="animate-fade-in">
@@ -295,12 +311,21 @@ export default function DailyRecordDetail() {
                     </p>
                   </div>
                 </div>
-                <Link to={`/rdos/${rdo.id}/daily-record/${record.id}/photos/epi`}>
-                  <Button variant={hasEpiPhotos ? "ghost" : "outline"} size="sm">
-                    <Camera className="w-4 h-4 mr-1" />
-                    {hasEpiPhotos ? 'Ver' : 'Enviar'}
+                {hasEpiPhotos ? (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => openPhotoViewer('epi', 0)}
+                  >
+                    <ZoomIn className="w-4 h-4 mr-1" />
+                    Ver
                   </Button>
-                </Link>
+                ) : (
+                  <Button variant="outline" size="sm" disabled>
+                    <Camera className="w-4 h-4 mr-1" />
+                    Enviar
+                  </Button>
+                )}
               </div>
 
               {/* Service Photos */}
@@ -322,12 +347,21 @@ export default function DailyRecordDetail() {
                     </p>
                   </div>
                 </div>
-                <Link to={`/rdos/${rdo.id}/daily-record/${record.id}/photos/service`}>
-                  <Button variant={hasServicePhotos ? "ghost" : "outline"} size="sm">
-                    <Camera className="w-4 h-4 mr-1" />
-                    {hasServicePhotos ? 'Ver' : 'Enviar'}
+                {hasServicePhotos ? (
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => openPhotoViewer('service', 0)}
+                  >
+                    <ZoomIn className="w-4 h-4 mr-1" />
+                    Ver
                   </Button>
-                </Link>
+                ) : (
+                  <Button variant="outline" size="sm" disabled>
+                    <Camera className="w-4 h-4 mr-1" />
+                    Enviar
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -527,6 +561,90 @@ export default function DailyRecordDetail() {
           )}
         </div>
       </div>
+
+      {/* Photo Viewer Modal */}
+      <Dialog open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Camera className="w-5 h-5" />
+              {photoViewerType === 'epi' ? 'Fotos de EPI' : 'Fotos do Serviço'}
+              <Badge variant="secondary" className="ml-2">
+                {selectedPhotoIndex + 1} / {currentPhotos.length}
+              </Badge>
+            </DialogTitle>
+          </DialogHeader>
+          
+          {currentPhotos.length > 0 ? (
+            <div className="space-y-4">
+              {/* Main Photo */}
+              <div className="relative aspect-video bg-muted rounded-lg overflow-hidden">
+                <img 
+                  src={currentPhotos[selectedPhotoIndex]?.url || '/placeholder.svg'} 
+                  alt={currentPhotos[selectedPhotoIndex]?.caption || 'Foto'}
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              
+              {/* Photo Caption */}
+              {currentPhotos[selectedPhotoIndex]?.caption && (
+                <p className="text-sm text-muted-foreground text-center">
+                  {currentPhotos[selectedPhotoIndex].caption}
+                </p>
+              )}
+              
+              {/* Thumbnail Navigation */}
+              {currentPhotos.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto pb-2">
+                  {currentPhotos.map((photo, index) => (
+                    <button
+                      key={photo.id || index}
+                      onClick={() => setSelectedPhotoIndex(index)}
+                      className={cn(
+                        "shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all",
+                        selectedPhotoIndex === index 
+                          ? "border-accent ring-2 ring-accent/20" 
+                          : "border-transparent hover:border-muted-foreground/30"
+                      )}
+                    >
+                      <img 
+                        src={photo.url || '/placeholder.svg'} 
+                        alt={`Miniatura ${index + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+              
+              {/* Navigation Buttons */}
+              {currentPhotos.length > 1 && (
+                <div className="flex justify-between">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedPhotoIndex(prev => prev > 0 ? prev - 1 : currentPhotos.length - 1)}
+                  >
+                    Anterior
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSelectedPhotoIndex(prev => prev < currentPhotos.length - 1 ? prev + 1 : 0)}
+                  >
+                    Próxima
+                  </Button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-muted-foreground">
+              <Camera className="w-12 h-12 mx-auto mb-3 opacity-50" />
+              <p>Nenhuma foto disponível</p>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }
