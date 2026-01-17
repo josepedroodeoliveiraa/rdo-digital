@@ -1,8 +1,8 @@
-import { AlertTriangle, Clock, XCircle, Check, Plus } from 'lucide-react';
+import { AlertTriangle, Clock, XCircle, Check, Plus, Camera, Shield, FolderOpen, MapPin } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { mockAlerts, mockRDOs } from '@/data/mockData';
-import { Alert } from '@/types';
+import { Alert, RDO } from '@/types';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
@@ -13,9 +13,6 @@ const severityConfig: Record<Alert['severity'], { icon: typeof AlertTriangle; cl
   error: { icon: AlertTriangle, className: 'bg-destructive/10 text-destructive border-destructive/20', label: 'Erro' },
   critical: { icon: XCircle, className: 'bg-destructive/10 text-destructive border-destructive/20', label: 'Crítico' },
 };
-
-// Alert types that can trigger daily record creation
-const dailyRecordAlerts: Alert['type'][] = ['no_daily_record', 'no_checkin', 'no_epi_photos', 'no_service_photos'];
 
 const alertTypeLabels: Record<Alert['type'], string> = {
   no_daily_record: 'Sem Registro Diário',
@@ -29,6 +26,71 @@ const alertTypeLabels: Record<Alert['type'], string> = {
   deadline_overdue: 'Prazo Vencido',
   deadline_escalated: 'Escalonado para Gestor',
 };
+
+// Get the action configuration for each alert type
+function getAlertAction(alert: Alert, rdo: RDO | undefined): { 
+  label: string; 
+  icon: typeof Plus; 
+  to: string; 
+  variant: 'accent' | 'warning' | 'destructive' | 'outline';
+} | null {
+  if (!rdo || alert.acknowledged) return null;
+
+  // Get the latest daily record ID if exists (for photo uploads)
+  const latestRecord = rdo.dailyRecords[rdo.dailyRecords.length - 1];
+  const recordParam = latestRecord ? `?recordId=${latestRecord.id}` : '';
+
+  switch (alert.type) {
+    case 'no_daily_record':
+      return {
+        label: 'Criar Registro Diário',
+        icon: Plus,
+        to: `/rdos/${rdo.id}/daily-record/new`,
+        variant: 'accent',
+      };
+    case 'no_checkin':
+      return {
+        label: 'Fazer Check-in',
+        icon: MapPin,
+        to: `/checkin?rdoId=${rdo.id}`,
+        variant: 'accent',
+      };
+    case 'no_epi_photos':
+      return {
+        label: 'Enviar Fotos de EPI',
+        icon: Shield,
+        to: `/rdos/${rdo.id}/photos/epi${recordParam}`,
+        variant: 'warning',
+      };
+    case 'no_service_photos':
+      return {
+        label: 'Enviar Fotos do Serviço',
+        icon: Camera,
+        to: `/rdos/${rdo.id}/photos/service${recordParam}`,
+        variant: 'warning',
+      };
+    case 'blocked':
+      return {
+        label: 'Ver Pendências',
+        icon: FolderOpen,
+        to: `/rdos/${rdo.id}`,
+        variant: 'destructive',
+      };
+    case 'deadline_d7':
+    case 'deadline_d3':
+    case 'deadline_d1':
+    case 'deadline_overdue':
+    case 'deadline_escalated':
+      return {
+        label: 'Abrir Projeto',
+        icon: FolderOpen,
+        to: `/rdos/${rdo.id}`,
+        variant: alert.type === 'deadline_overdue' || alert.type === 'deadline_escalated' ? 'destructive' : 'warning',
+      };
+    default:
+      return null;
+  }
+}
 
 export default function Alerts() {
   const sortedAlerts = [...mockAlerts].sort((a, b) => {
@@ -64,6 +126,7 @@ export default function Alerts() {
             const rdo = mockRDOs.find(r => r.id === alert.rdoId);
             const config = severityConfig[alert.severity];
             const Icon = config.icon;
+            const action = getAlertAction(alert, rdo);
 
             return (
               <div
@@ -88,30 +151,38 @@ export default function Alerts() {
                       </span>
                     </div>
                     <p className="font-medium text-foreground">{alert.message}</p>
+                    
                     {rdo && (
-                      <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <Link 
-                          to={`/rdos/${rdo.id}`}
-                          className="text-sm text-accent hover:underline"
-                        >
-                          {rdo.client}
+                      <Link 
+                        to={`/rdos/${rdo.id}`}
+                        className="text-sm text-accent hover:underline mt-1 inline-block"
+                      >
+                        {rdo.client} • {rdo.location.city}/{rdo.location.state}
+                      </Link>
+                    )}
+
+                    {/* Action Button - Always visible for unacknowledged alerts */}
+                    {action && (
+                      <div className="mt-3">
+                        <Link to={action.to}>
+                          <Button 
+                            variant={action.variant} 
+                            size="sm" 
+                            className="w-full sm:w-auto"
+                          >
+                            <action.icon className="w-4 h-4 mr-2" />
+                            {action.label}
+                          </Button>
                         </Link>
-                        {dailyRecordAlerts.includes(alert.type) && !alert.acknowledged && (
-                          <Link to={`/rdos/${rdo.id}/daily-record/new`}>
-                            <Button variant="accent" size="sm" className="h-6 text-xs">
-                              <Plus className="w-3 h-3 mr-1" />
-                              Criar Registro
-                            </Button>
-                          </Link>
-                        )}
                       </div>
                     )}
+
                     <p className="text-xs text-muted-foreground mt-2">
                       {format(new Date(alert.createdAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
                     </p>
                   </div>
                   {!alert.acknowledged && (
-                    <Button variant="ghost" size="icon-sm">
+                    <Button variant="ghost" size="icon-sm" title="Marcar como lido">
                       <Check className="w-4 h-4" />
                     </Button>
                   )}
