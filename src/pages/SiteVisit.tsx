@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   MapPin, Camera, CheckCircle, XCircle, Loader2, 
   RefreshCw, Navigation, AlertTriangle, ClipboardCheck, Eye,
-  HardHat, Glasses, Shield, ImagePlus, Trash2
+  HardHat, Glasses, Shield, ImagePlus, Trash2, Construction
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ const VALID_RADIUS_METERS = 100;
 
 type VisitPurpose = 'routine' | 'inspection' | 'issue_resolution' | 'client_meeting' | 'other';
 type PPECompliance = 'compliant' | 'non_compliant' | '';
+type ScaffoldCompliance = 'compliant' | 'non_compliant' | 'not_applicable' | '';
 
 interface PPEChecklist {
   helmet: boolean;
@@ -28,6 +29,13 @@ interface PPEChecklist {
   gloves: boolean;
   safetyHarness: boolean;
   harnessApplicable: boolean;
+}
+
+interface ScaffoldChecklist {
+  properAssembly: boolean;
+  guardrails: boolean;
+  toeBoards: boolean;
+  safeAccess: boolean;
 }
 
 const purposeLabels: Record<VisitPurpose, string> = {
@@ -42,6 +50,13 @@ const ppeItems = [
   { key: 'helmet', label: 'Capacete', icon: HardHat },
   { key: 'safetyGlasses', label: 'Óculos de Proteção', icon: Glasses },
   { key: 'gloves', label: 'Luvas', icon: Shield },
+] as const;
+
+const scaffoldItems = [
+  { key: 'properAssembly', label: 'Montagem adequada' },
+  { key: 'guardrails', label: 'Guarda-corpos instalados' },
+  { key: 'toeBoards', label: 'Rodapés de proteção' },
+  { key: 'safeAccess', label: 'Acesso seguro' },
 ] as const;
 
 export default function SiteVisit() {
@@ -83,6 +98,19 @@ export default function SiteVisit() {
   const [showPpeCamera, setShowPpeCamera] = useState(false);
   const ppeVideoRef = useRef<HTMLVideoElement>(null);
   const ppeStreamRef = useRef<MediaStream | null>(null);
+
+  // Scaffold Safety
+  const [scaffoldChecklist, setScaffoldChecklist] = useState<ScaffoldChecklist>({
+    properAssembly: false,
+    guardrails: false,
+    toeBoards: false,
+    safeAccess: false,
+  });
+  const [scaffoldPhoto, setScaffoldPhoto] = useState<string | null>(null);
+  const [scaffoldCompliance, setScaffoldCompliance] = useState<ScaffoldCompliance>('');
+  const [showScaffoldCamera, setShowScaffoldCamera] = useState(false);
+  const scaffoldVideoRef = useRef<HTMLVideoElement>(null);
+  const scaffoldStreamRef = useRef<MediaStream | null>(null);
 
   const { 
     latitude, longitude, accuracy, error: geoError, loading: geoLoading, refresh: refreshLocation 
@@ -202,6 +230,56 @@ export default function SiteVisit() {
     return ppeCompliance === 'compliant' ? 'compliant' : 'non_compliant';
   };
 
+  // Scaffold Camera handlers
+  const startScaffoldCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      scaffoldStreamRef.current = stream;
+      if (scaffoldVideoRef.current) {
+        scaffoldVideoRef.current.srcObject = stream;
+      }
+      setShowScaffoldCamera(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+    }
+  };
+
+  const stopScaffoldCamera = () => {
+    if (scaffoldStreamRef.current) {
+      scaffoldStreamRef.current.getTracks().forEach(track => track.stop());
+      scaffoldStreamRef.current = null;
+    }
+    setShowScaffoldCamera(false);
+  };
+
+  const captureScaffoldPhoto = () => {
+    if (scaffoldVideoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = scaffoldVideoRef.current.videoWidth;
+      canvas.height = scaffoldVideoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(scaffoldVideoRef.current, 0, 0);
+        const photoData = canvas.toDataURL('image/jpeg', 0.8);
+        setScaffoldPhoto(photoData);
+        stopScaffoldCamera();
+      }
+    }
+  };
+
+  const handleScaffoldChecklistChange = (key: keyof ScaffoldChecklist, value: boolean) => {
+    setScaffoldChecklist(prev => ({ ...prev, [key]: value }));
+  };
+
+  // Determine Scaffold status
+  const getScaffoldStatus = (): 'compliant' | 'non_compliant' | 'not_applicable' => {
+    if (scaffoldCompliance === 'not_applicable') return 'not_applicable';
+    if (scaffoldCompliance === '' || !scaffoldPhoto) return 'non_compliant';
+    return scaffoldCompliance === 'compliant' ? 'compliant' : 'non_compliant';
+  };
+
   const handleConfirmVisit = () => {
     console.log('Site visit confirmed:', {
       rdoId: selectedRDO?.id,
@@ -216,6 +294,12 @@ export default function SiteVisit() {
         checklist: ppeChecklist,
         photo: ppePhoto ? 'captured' : null,
         classification: ppeCompliance,
+      },
+      scaffoldCompliance: {
+        status: getScaffoldStatus(),
+        checklist: scaffoldChecklist,
+        photo: scaffoldPhoto ? 'captured' : null,
+        classification: scaffoldCompliance,
       },
       ...checkInData,
     });
@@ -641,6 +725,135 @@ export default function SiteVisit() {
                 )}
               </div>
 
+              {/* Scaffold Safety Section */}
+              <div className="touch-card border-l-4 border-l-info">
+                <div className="flex items-center gap-2 mb-3">
+                  <Construction className="w-5 h-5 text-info" />
+                  <span className="font-semibold">Verificação de Andaimes</span>
+                </div>
+                
+                {/* Scaffold Applicability */}
+                <div className="space-y-3 mb-4">
+                  <Label>Classificação *</Label>
+                  <Select value={scaffoldCompliance} onValueChange={(v) => setScaffoldCompliance(v as ScaffoldCompliance)}>
+                    <SelectTrigger className={cn(
+                      scaffoldCompliance === 'compliant' && "border-success text-success",
+                      scaffoldCompliance === 'non_compliant' && "border-destructive text-destructive",
+                      scaffoldCompliance === 'not_applicable' && "border-muted-foreground text-muted-foreground"
+                    )}>
+                      <SelectValue placeholder="Selecione a classificação" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="not_applicable">
+                        <span className="flex items-center gap-2">
+                          <span className="text-muted-foreground">—</span>
+                          Não Aplicável
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="compliant">
+                        <span className="flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4 text-success" />
+                          Conforme
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="non_compliant">
+                        <span className="flex items-center gap-2">
+                          <XCircle className="w-4 h-4 text-destructive" />
+                          Não Conforme
+                        </span>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Show checklist and photo only if applicable */}
+                {scaffoldCompliance && scaffoldCompliance !== 'not_applicable' && (
+                  <>
+                    {/* Scaffold Checklist */}
+                    <div className="space-y-3 mb-4">
+                      <p className="text-sm text-muted-foreground">Verifique os itens de segurança:</p>
+                      {scaffoldItems.map(({ key, label }) => (
+                        <div key={key} className="flex items-center gap-3">
+                          <Checkbox
+                            id={`scaffold-${key}`}
+                            checked={scaffoldChecklist[key]}
+                            onCheckedChange={(checked) => handleScaffoldChecklistChange(key, checked as boolean)}
+                          />
+                          <Label htmlFor={`scaffold-${key}`} className="cursor-pointer">{label}</Label>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Scaffold Photo */}
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium">Foto do andaime *</p>
+                      
+                      {showScaffoldCamera ? (
+                        <div className="relative rounded-lg overflow-hidden bg-black">
+                          <video 
+                            ref={scaffoldVideoRef}
+                            autoPlay 
+                            playsInline 
+                            muted
+                            className="w-full aspect-video object-cover"
+                          />
+                          <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-4">
+                            <Button 
+                              variant="ghost" 
+                              size="icon"
+                              className="bg-black/50 text-white"
+                              onClick={stopScaffoldCamera}
+                            >
+                              <XCircle className="w-6 h-6" />
+                            </Button>
+                            <Button 
+                              variant="accent"
+                              onClick={captureScaffoldPhoto}
+                              className="px-6"
+                            >
+                              <Camera className="w-5 h-5 mr-2" />
+                              Capturar
+                            </Button>
+                          </div>
+                        </div>
+                      ) : scaffoldPhoto ? (
+                        <div className="relative">
+                          <img 
+                            src={scaffoldPhoto} 
+                            alt="Foto Andaime" 
+                            className="w-full aspect-video object-cover rounded-lg"
+                          />
+                          <Button
+                            variant="destructive"
+                            size="icon"
+                            className="absolute top-2 right-2"
+                            onClick={() => setScaffoldPhoto(null)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button 
+                          variant="outline" 
+                          className="w-full"
+                          onClick={startScaffoldCamera}
+                        >
+                          <ImagePlus className="w-5 h-5 mr-2" />
+                          Tirar foto do andaime
+                        </Button>
+                      )}
+                      
+                      {!scaffoldPhoto && (
+                        <p className="text-xs text-destructive flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          Sem foto, o status será marcado como "Não Conforme"
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
               {/* Observations */}
               <div className="space-y-2">
                 <Label>Observações *</Label>
@@ -680,7 +893,12 @@ export default function SiteVisit() {
                 variant="accent" 
                 className="w-full" 
                 size="lg"
-                disabled={!purpose || !observations.trim() || (ppePhoto && !ppeCompliance)}
+                disabled={
+                  !purpose || 
+                  !observations.trim() || 
+                  (ppePhoto && !ppeCompliance) ||
+                  !scaffoldCompliance
+                }
                 onClick={() => setStep('confirm')}
               >
                 Revisar Visita
@@ -787,6 +1005,65 @@ export default function SiteVisit() {
                     alt="Foto EPI" 
                     className="w-full aspect-video object-cover rounded-lg"
                   />
+                </div>
+              )}
+            </div>
+
+            {/* Scaffold Compliance Summary */}
+            <div className={cn(
+              "touch-card mb-4 border-l-4",
+              getScaffoldStatus() === 'compliant' ? "border-l-success" : 
+              getScaffoldStatus() === 'not_applicable' ? "border-l-muted-foreground" : "border-l-destructive"
+            )}>
+              <div className="flex items-center gap-2 mb-3">
+                <Construction className={cn(
+                  "w-5 h-5",
+                  getScaffoldStatus() === 'compliant' ? "text-success" : 
+                  getScaffoldStatus() === 'not_applicable' ? "text-muted-foreground" : "text-destructive"
+                )} />
+                <span className={cn(
+                  "font-semibold",
+                  getScaffoldStatus() === 'compliant' ? "text-success" : 
+                  getScaffoldStatus() === 'not_applicable' ? "text-muted-foreground" : "text-destructive"
+                )}>
+                  Andaimes: {getScaffoldStatus() === 'compliant' ? 'Conforme' : 
+                    getScaffoldStatus() === 'not_applicable' ? 'Não Aplicável' : 'Não Conforme'}
+                </span>
+              </div>
+              {scaffoldCompliance !== 'not_applicable' && (
+                <div className="space-y-2 text-sm">
+                  <div className="flex flex-wrap gap-2">
+                    {scaffoldChecklist.properAssembly && (
+                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Montagem ✓</span>
+                    )}
+                    {scaffoldChecklist.guardrails && (
+                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Guarda-corpos ✓</span>
+                    )}
+                    {scaffoldChecklist.toeBoards && (
+                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Rodapés ✓</span>
+                    )}
+                    {scaffoldChecklist.safeAccess && (
+                      <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Acesso ✓</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-muted-foreground">Foto Andaime</span>
+                    <span className={cn(
+                      "font-medium",
+                      scaffoldPhoto ? "text-success" : "text-destructive"
+                    )}>
+                      {scaffoldPhoto ? 'Capturada ✓' : 'Não capturada ✗'}
+                    </span>
+                  </div>
+                  {scaffoldPhoto && (
+                    <div className="mt-3">
+                      <img 
+                        src={scaffoldPhoto} 
+                        alt="Foto Andaime" 
+                        className="w-full aspect-video object-cover rounded-lg"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
