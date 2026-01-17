@@ -446,12 +446,10 @@ export default function RDODetail() {
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
                 {!isProjectLocked && createPermission.allowed && (
-                  <Link to={`/rdos/${rdo.id}/daily-record/new`}>
-                    <Button variant="accent" className="mt-4">
-                      <Plus className="w-4 h-4 mr-2" />
-                      Criar Registro Diário (Hoje)
-                    </Button>
-                  </Link>
+                  <Button variant="accent" className="mt-4" onClick={handleOpenTodayRecord}>
+                    <FileText className="w-4 h-4 mr-2" />
+                    Abrir Registro de Hoje
+                  </Button>
                 )}
               </div>
             ) : (
