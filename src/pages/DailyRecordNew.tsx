@@ -351,6 +351,16 @@ export default function DailyRecordNew() {
       return;
     }
 
+    // CRITICAL: Date assignment - always use current date, never null or empty
+    const currentDate = new Date();
+    const dailyLogDate = currentDate.toISOString().split('T')[0]; // YYYY-MM-DD format
+    
+    // Validate date is not null or empty
+    if (!dailyLogDate) {
+      console.error('Cannot create Daily Log: Date assignment failed');
+      return;
+    }
+
     const dailyLogData = {
       // CRITICAL: Project linking - every Daily Log MUST have a project_id
       project_id: rdo.id,
@@ -363,13 +373,16 @@ export default function DailyRecordNew() {
       status: 'active' as const,
       isFinalized: true, // Created logs are finalized and visible
       
+      // CRITICAL: Date is ALWAYS set to current date - never null or empty
+      date: dailyLogDate, // Format: YYYY-MM-DD (e.g., "2024-01-17")
+      dateISO: currentDate.toISOString(), // Full ISO timestamp for precision
+      
       // Record metadata
-      date: new Date().toISOString(),
       createdBy: currentUser.id,
       createdByName: currentUser.name,
       createdByRole: currentUser.role,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
+      createdAt: currentDate.toISOString(),
+      updatedAt: currentDate.toISOString(),
       
       // Content
       workAtHeight,
@@ -388,12 +401,13 @@ export default function DailyRecordNew() {
       signature: {
         name: responsibleName,
         confirmed: signatureConfirmed,
-        timestamp: new Date().toISOString(),
+        timestamp: currentDate.toISOString(),
       },
     };
 
     console.log('✅ Daily Log created as ACTIVE (immediately visible):', dailyLogData);
     console.log(`📎 Linked to Project: ${rdo.id} (${rdo.client})`);
+    console.log(`📅 Date: ${dailyLogDate} (auto-assigned to current date)`);
     console.log('📋 Status: active | Finalized: true');
     
     navigate(`/rdos/${rdo.id}`);
