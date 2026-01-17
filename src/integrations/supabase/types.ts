@@ -14,7 +14,167 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      daily_records: {
+        Row: {
+          check_in_location_address: string | null
+          check_in_location_city: string | null
+          check_in_location_state: string | null
+          check_in_photo: string | null
+          check_in_time: string | null
+          check_out_location_address: string | null
+          check_out_location_city: string | null
+          check_out_location_state: string | null
+          check_out_time: string | null
+          created_at: string
+          created_by: string | null
+          epi_checklist: Json | null
+          epi_photos: Json | null
+          id: string
+          is_finalized: boolean
+          materials_used: string[] | null
+          observations: string | null
+          project_id: string
+          record_date: string
+          service_photos: Json | null
+          services_description: string | null
+          signature: string | null
+          signed_at: string | null
+          status: string
+          team_present: Json | null
+          updated_at: string
+        }
+        Insert: {
+          check_in_location_address?: string | null
+          check_in_location_city?: string | null
+          check_in_location_state?: string | null
+          check_in_photo?: string | null
+          check_in_time?: string | null
+          check_out_location_address?: string | null
+          check_out_location_city?: string | null
+          check_out_location_state?: string | null
+          check_out_time?: string | null
+          created_at?: string
+          created_by?: string | null
+          epi_checklist?: Json | null
+          epi_photos?: Json | null
+          id?: string
+          is_finalized?: boolean
+          materials_used?: string[] | null
+          observations?: string | null
+          project_id: string
+          record_date: string
+          service_photos?: Json | null
+          services_description?: string | null
+          signature?: string | null
+          signed_at?: string | null
+          status?: string
+          team_present?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          check_in_location_address?: string | null
+          check_in_location_city?: string | null
+          check_in_location_state?: string | null
+          check_in_photo?: string | null
+          check_in_time?: string | null
+          check_out_location_address?: string | null
+          check_out_location_city?: string | null
+          check_out_location_state?: string | null
+          check_out_time?: string | null
+          created_at?: string
+          created_by?: string | null
+          epi_checklist?: Json | null
+          epi_photos?: Json | null
+          id?: string
+          is_finalized?: boolean
+          materials_used?: string[] | null
+          observations?: string | null
+          project_id?: string
+          record_date?: string
+          service_photos?: Json | null
+          services_description?: string | null
+          signature?: string | null
+          signed_at?: string | null
+          status?: string
+          team_present?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_records_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      projects: {
+        Row: {
+          client: string
+          contract_object: string | null
+          created_at: string
+          end_date: string
+          equipment_installed: string[] | null
+          equipment_removed: string[] | null
+          id: string
+          location_address: string | null
+          location_city: string | null
+          location_latitude: number | null
+          location_longitude: number | null
+          location_state: string | null
+          order_id: string | null
+          start_date: string
+          status: string
+          supervisor_id: string | null
+          updated_at: string
+          validation_status: string | null
+          work_type: string
+        }
+        Insert: {
+          client: string
+          contract_object?: string | null
+          created_at?: string
+          end_date: string
+          equipment_installed?: string[] | null
+          equipment_removed?: string[] | null
+          id?: string
+          location_address?: string | null
+          location_city?: string | null
+          location_latitude?: number | null
+          location_longitude?: number | null
+          location_state?: string | null
+          order_id?: string | null
+          start_date: string
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
+          validation_status?: string | null
+          work_type: string
+        }
+        Update: {
+          client?: string
+          contract_object?: string | null
+          created_at?: string
+          end_date?: string
+          equipment_installed?: string[] | null
+          equipment_removed?: string[] | null
+          id?: string
+          location_address?: string | null
+          location_city?: string | null
+          location_latitude?: number | null
+          location_longitude?: number | null
+          location_state?: string | null
+          order_id?: string | null
+          start_date?: string
+          status?: string
+          supervisor_id?: string | null
+          updated_at?: string
+          validation_status?: string | null
+          work_type?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
