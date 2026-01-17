@@ -460,16 +460,23 @@ export default function RDODetail() {
                             <p className="font-semibold text-foreground">
                               {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
                             </p>
-                            {/* Only show status badge for critical/complete statuses, not for warning (missing check-in only) */}
-                            {statusInfo.status !== 'warning' && (
-                              <Badge 
-                                variant="outline" 
-                                className={cn(
-                                  "text-xs",
-                                  styles.textColor, styles.borderColor
-                                )}
-                              >
-                                {styles.label}
+                            {/* Completed section indicators - positive only, green badges */}
+                            {hasEpiPhotos && (
+                              <Badge variant="outline" className="text-xs text-success border-success/50 bg-success/5">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                EPI
+                              </Badge>
+                            )}
+                            {hasServicePhotos && (
+                              <Badge variant="outline" className="text-xs text-success border-success/50 bg-success/5">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                Fotos
+                              </Badge>
+                            )}
+                            {hasServiceDescription && (
+                              <Badge variant="outline" className="text-xs text-success border-success/50 bg-success/5">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                Descrição
                               </Badge>
                             )}
                           </div>
