@@ -480,11 +480,15 @@ export default function RDODetail() {
                             }
                             {!record.checkIn && record.checkOut && `Check-out: ${record.checkOut.time}`}
                           </p>
+                          {/* Single warning message for missing check-in, below the date */}
+                          {!hasCheckIn && (
+                            <p className="text-xs text-warning mt-1">
+                              Registro diário criado sem check-in
+                            </p>
+                          )}
                         </div>
                         <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-2" />
                       </div>
-                      
-                      {/* Missing check-in warning removed - only show critical/compliance alerts, not administrative warnings */}
                       
                       {/* Content Summary - All sections visible */}
                       <div className="mt-3 pt-3 border-t border-border/50">
