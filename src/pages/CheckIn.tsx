@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
   MapPin, Camera, CheckCircle, XCircle, Loader2, 
-  RefreshCw, Navigation, AlertTriangle, ChevronDown, Eye
+  RefreshCw, Navigation, AlertTriangle, ChevronDown, Eye,
+  Lock, Shield
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -109,29 +110,77 @@ export default function CheckIn() {
     <AppLayout title="Check-in">
       <div className="animate-fade-in min-h-[calc(100vh-180px)] flex flex-col">
         
-        {/* Supervisor Banner - Redirect to Site Visit */}
-        {isSupervisor && step === 'select' && (
-          <div className="px-4 py-3 bg-info/10 border-b border-info/20">
-            <div className="flex items-start gap-3">
-              <Eye className="w-5 h-5 text-info shrink-0 mt-0.5" />
-              <div className="flex-1">
-                <p className="font-medium text-info text-sm">Você é Supervisor</p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Seu check-in será registrado como Visita à Obra, separado do Registro Diário da equipe.
-                </p>
+        {/* Supervisor MUST use Site Visit - Full page redirect */}
+        {isSupervisor && (
+          <div className="flex-1 px-4 py-8 flex flex-col">
+            <div className="text-center mb-6">
+              <div className="w-20 h-20 rounded-full bg-info/10 flex items-center justify-center mx-auto mb-4">
+                <Shield className="w-10 h-10 text-info" />
+              </div>
+              <h2 className="text-xl font-bold text-foreground mb-2">Check-in de Supervisor</h2>
+              <p className="text-muted-foreground">
+                Como Supervisor, seu check-in é vinculado a uma Visita à Obra
+              </p>
+            </div>
+
+            <div className="touch-card border-l-4 border-l-info mb-6">
+              <div className="flex items-start gap-3">
+                <Eye className="w-5 h-5 text-info shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-foreground mb-2">Regras de Check-in do Supervisor</p>
+                  <ul className="text-sm text-muted-foreground space-y-2">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                      <span>Check-in obrigatório no local (GPS validado)</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                      <span>Cada check-in gera automaticamente um Relatório de Visita</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                      <span>Registro separado do Diário de Obra da equipe</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle className="w-4 h-4 text-success shrink-0 mt-0.5" />
+                      <span>Verificação obrigatória de EPI e Andaimes</span>
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
-            <Link to="/site-visit" className="block mt-3">
-              <Button variant="accent" className="w-full">
-                <Eye className="w-4 h-4 mr-2" />
-                Registrar Visita à Obra
-              </Button>
-            </Link>
+
+            <div className="touch-card bg-muted/30 mb-6">
+              <div className="flex items-start gap-3">
+                <Lock className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground mb-1">Check-in Regular Bloqueado</p>
+                  <p className="text-sm text-muted-foreground">
+                    Supervisores não podem realizar check-in sem criar um Relatório de Visita. 
+                    Esta regra garante rastreabilidade e conformidade das visitas.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-auto space-y-3">
+              <Link to="/site-visit" className="block">
+                <Button variant="default" className="w-full" size="lg">
+                  <Eye className="w-5 h-5 mr-2" />
+                  Iniciar Visita à Obra
+                </Button>
+              </Link>
+              <Link to="/" className="block">
+                <Button variant="outline" className="w-full">
+                  Voltar ao Início
+                </Button>
+              </Link>
+            </div>
           </div>
         )}
         
-        {/* Step 1: Select RDO */}
-        {step === 'select' && (
+        {/* Regular Team Member Check-in Flow */}
+        {!isSupervisor && step === 'select' && (
           <div className="flex-1 px-4 py-6">
             <div className="text-center mb-6">
               <div className="w-16 h-16 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
@@ -139,9 +188,7 @@ export default function CheckIn() {
               </div>
               <h2 className="text-xl font-bold text-foreground mb-2">Check-in na Obra</h2>
               <p className="text-muted-foreground">
-                {isSupervisor 
-                  ? 'Ou selecione uma obra para check-in de equipe' 
-                  : 'Selecione a obra para registrar sua presença'}
+                Selecione a obra para registrar sua presença
               </p>
             </div>
 
@@ -172,8 +219,8 @@ export default function CheckIn() {
           </div>
         )}
 
-        {/* Step 2: Location Validation */}
-        {step === 'location' && selectedRDO && (
+        {/* Step 2: Location Validation - Team members only */}
+        {!isSupervisor && step === 'location' && selectedRDO && (
           <div className="flex-1 px-4 py-6 flex flex-col">
             <div className="text-center mb-6">
               <h2 className="text-lg font-bold text-foreground mb-1">{selectedRDO.client}</h2>
@@ -293,8 +340,8 @@ export default function CheckIn() {
           </div>
         )}
 
-        {/* Step 3: Photo Capture */}
-        {step === 'photo' && (
+        {/* Step 3: Photo Capture - Team members only */}
+        {!isSupervisor && step === 'photo' && (
           <div className="flex-1 flex flex-col bg-black">
             <div className="relative flex-1">
               <video 
@@ -358,8 +405,8 @@ export default function CheckIn() {
           </div>
         )}
 
-        {/* Step 4: Confirmation */}
-        {step === 'confirm' && checkInData && selectedRDO && (
+        {/* Step 4: Confirmation - Team members only */}
+        {!isSupervisor && step === 'confirm' && checkInData && selectedRDO && (
           <div className="flex-1 px-4 py-6 flex flex-col">
             <div className="text-center mb-6">
               <div className="w-16 h-16 rounded-full bg-success/10 flex items-center justify-center mx-auto mb-4">
