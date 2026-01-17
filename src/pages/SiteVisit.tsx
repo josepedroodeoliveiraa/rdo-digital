@@ -2,13 +2,15 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   MapPin, Camera, CheckCircle, XCircle, Loader2, 
-  RefreshCw, Navigation, AlertTriangle, ClipboardCheck, Eye
+  RefreshCw, Navigation, AlertTriangle, ClipboardCheck, Eye,
+  HardHat, Glasses, Shield, ImagePlus, Trash2
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useGeolocation, calculateDistance, formatDistance } from '@/hooks/useGeolocation';
 import { useCamera } from '@/hooks/useCamera';
 import { mockRDOs, currentUser } from '@/data/mockData';
@@ -18,6 +20,15 @@ import { cn } from '@/lib/utils';
 const VALID_RADIUS_METERS = 100;
 
 type VisitPurpose = 'routine' | 'inspection' | 'issue_resolution' | 'client_meeting' | 'other';
+type PPECompliance = 'compliant' | 'non_compliant' | '';
+
+interface PPEChecklist {
+  helmet: boolean;
+  safetyGlasses: boolean;
+  gloves: boolean;
+  safetyHarness: boolean;
+  harnessApplicable: boolean;
+}
 
 const purposeLabels: Record<VisitPurpose, string> = {
   routine: 'Visita de Rotina',
@@ -26,6 +37,12 @@ const purposeLabels: Record<VisitPurpose, string> = {
   client_meeting: 'Reunião com Cliente',
   other: 'Outro',
 };
+
+const ppeItems = [
+  { key: 'helmet', label: 'Capacete', icon: HardHat },
+  { key: 'safetyGlasses', label: 'Óculos de Proteção', icon: Glasses },
+  { key: 'gloves', label: 'Luvas', icon: Shield },
+] as const;
 
 export default function SiteVisit() {
   const navigate = useNavigate();
@@ -52,6 +69,20 @@ export default function SiteVisit() {
   const [observations, setObservations] = useState('');
   const [issues, setIssues] = useState('');
   const [recommendations, setRecommendations] = useState('');
+  
+  // PPE Compliance
+  const [ppeChecklist, setPpeChecklist] = useState<PPEChecklist>({
+    helmet: false,
+    safetyGlasses: false,
+    gloves: false,
+    safetyHarness: false,
+    harnessApplicable: false,
+  });
+  const [ppePhoto, setPpePhoto] = useState<string | null>(null);
+  const [ppeCompliance, setPpeCompliance] = useState<PPECompliance>('');
+  const [showPpeCamera, setShowPpeCamera] = useState(false);
+  const ppeVideoRef = useRef<HTMLVideoElement>(null);
+  const ppeStreamRef = useRef<MediaStream | null>(null);
 
   const { 
     latitude, longitude, accuracy, error: geoError, loading: geoLoading, refresh: refreshLocation 
@@ -122,6 +153,55 @@ export default function SiteVisit() {
     }
   };
 
+  // PPE Camera handlers
+  const startPpeCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' }
+      });
+      ppeStreamRef.current = stream;
+      if (ppeVideoRef.current) {
+        ppeVideoRef.current.srcObject = stream;
+      }
+      setShowPpeCamera(true);
+    } catch (error) {
+      console.error('Error accessing camera:', error);
+    }
+  };
+
+  const stopPpeCamera = () => {
+    if (ppeStreamRef.current) {
+      ppeStreamRef.current.getTracks().forEach(track => track.stop());
+      ppeStreamRef.current = null;
+    }
+    setShowPpeCamera(false);
+  };
+
+  const capturePpePhoto = () => {
+    if (ppeVideoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = ppeVideoRef.current.videoWidth;
+      canvas.height = ppeVideoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(ppeVideoRef.current, 0, 0);
+        const photoData = canvas.toDataURL('image/jpeg', 0.8);
+        setPpePhoto(photoData);
+        stopPpeCamera();
+      }
+    }
+  };
+
+  const handlePpeChecklistChange = (key: keyof PPEChecklist, value: boolean) => {
+    setPpeChecklist(prev => ({ ...prev, [key]: value }));
+  };
+
+  // Determine PPE status based on photo
+  const getPpeStatus = (): 'compliant' | 'non_compliant' => {
+    if (!ppePhoto) return 'non_compliant';
+    return ppeCompliance === 'compliant' ? 'compliant' : 'non_compliant';
+  };
+
   const handleConfirmVisit = () => {
     console.log('Site visit confirmed:', {
       rdoId: selectedRDO?.id,
@@ -131,6 +211,12 @@ export default function SiteVisit() {
       observations,
       issues: issues.split('\n').filter(i => i.trim()),
       recommendations: recommendations.split('\n').filter(r => r.trim()),
+      ppeCompliance: {
+        status: getPpeStatus(),
+        checklist: ppeChecklist,
+        photo: ppePhoto ? 'captured' : null,
+        classification: ppeCompliance,
+      },
       ...checkInData,
     });
     navigate(`/rdos/${selectedRDO?.id}`);
@@ -394,7 +480,7 @@ export default function SiteVisit() {
               Sua presença foi comprovada. Complete o relatório abaixo.
             </p>
 
-            <div className="space-y-4 flex-1">
+            <div className="space-y-4 flex-1 overflow-y-auto">
               {/* Purpose */}
               <div className="space-y-2">
                 <Label>Objetivo da Visita *</Label>
@@ -408,6 +494,151 @@ export default function SiteVisit() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+
+              {/* PPE Compliance Section */}
+              <div className="touch-card border-l-4 border-l-warning">
+                <div className="flex items-center gap-2 mb-3">
+                  <HardHat className="w-5 h-5 text-warning" />
+                  <span className="font-semibold">Verificação de EPI *</span>
+                </div>
+                
+                {/* PPE Checklist */}
+                <div className="space-y-3 mb-4">
+                  <p className="text-sm text-muted-foreground">Marque os EPIs em uso pela equipe:</p>
+                  {ppeItems.map(({ key, label, icon: Icon }) => (
+                    <div key={key} className="flex items-center gap-3">
+                      <Checkbox
+                        id={key}
+                        checked={ppeChecklist[key]}
+                        onCheckedChange={(checked) => handlePpeChecklistChange(key, checked as boolean)}
+                      />
+                      <Icon className="w-4 h-4 text-muted-foreground" />
+                      <Label htmlFor={key} className="cursor-pointer">{label}</Label>
+                    </div>
+                  ))}
+                  
+                  {/* Safety Harness - conditional */}
+                  <div className="pt-2 border-t border-border">
+                    <div className="flex items-center gap-3 mb-2">
+                      <Checkbox
+                        id="harnessApplicable"
+                        checked={ppeChecklist.harnessApplicable}
+                        onCheckedChange={(checked) => handlePpeChecklistChange('harnessApplicable', checked as boolean)}
+                      />
+                      <Label htmlFor="harnessApplicable" className="cursor-pointer text-sm text-muted-foreground">
+                        Trabalho em altura (cinto de segurança aplicável)
+                      </Label>
+                    </div>
+                    {ppeChecklist.harnessApplicable && (
+                      <div className="flex items-center gap-3 ml-6">
+                        <Checkbox
+                          id="safetyHarness"
+                          checked={ppeChecklist.safetyHarness}
+                          onCheckedChange={(checked) => handlePpeChecklistChange('safetyHarness', checked as boolean)}
+                        />
+                        <Shield className="w-4 h-4 text-muted-foreground" />
+                        <Label htmlFor="safetyHarness" className="cursor-pointer">Cinto de Segurança em uso</Label>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* PPE Photo */}
+                <div className="space-y-3">
+                  <p className="text-sm font-medium">Foto da equipe com EPI *</p>
+                  
+                  {showPpeCamera ? (
+                    <div className="relative rounded-lg overflow-hidden bg-black">
+                      <video 
+                        ref={ppeVideoRef}
+                        autoPlay 
+                        playsInline 
+                        muted
+                        className="w-full aspect-video object-cover"
+                      />
+                      <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-4">
+                        <Button 
+                          variant="ghost" 
+                          size="icon"
+                          className="bg-black/50 text-white"
+                          onClick={stopPpeCamera}
+                        >
+                          <XCircle className="w-6 h-6" />
+                        </Button>
+                        <Button 
+                          variant="accent"
+                          onClick={capturePpePhoto}
+                          className="px-6"
+                        >
+                          <Camera className="w-5 h-5 mr-2" />
+                          Capturar
+                        </Button>
+                      </div>
+                    </div>
+                  ) : ppePhoto ? (
+                    <div className="relative">
+                      <img 
+                        src={ppePhoto} 
+                        alt="Foto EPI" 
+                        className="w-full aspect-video object-cover rounded-lg"
+                      />
+                      <Button
+                        variant="destructive"
+                        size="icon"
+                        className="absolute top-2 right-2"
+                        onClick={() => setPpePhoto(null)}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button 
+                      variant="outline" 
+                      className="w-full"
+                      onClick={startPpeCamera}
+                    >
+                      <ImagePlus className="w-5 h-5 mr-2" />
+                      Tirar foto da equipe com EPI
+                    </Button>
+                  )}
+                  
+                  {!ppePhoto && (
+                    <p className="text-xs text-destructive flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      Sem foto, o status será marcado como "Não Conforme"
+                    </p>
+                  )}
+                </div>
+
+                {/* PPE Classification */}
+                {ppePhoto && (
+                  <div className="space-y-2 mt-4 pt-4 border-t border-border">
+                    <Label>Classificação de Conformidade *</Label>
+                    <Select value={ppeCompliance} onValueChange={(v) => setPpeCompliance(v as PPECompliance)}>
+                      <SelectTrigger className={cn(
+                        ppeCompliance === 'compliant' && "border-success text-success",
+                        ppeCompliance === 'non_compliant' && "border-destructive text-destructive"
+                      )}>
+                        <SelectValue placeholder="Selecione a classificação" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="compliant">
+                          <span className="flex items-center gap-2">
+                            <CheckCircle className="w-4 h-4 text-success" />
+                            Conforme
+                          </span>
+                        </SelectItem>
+                        <SelectItem value="non_compliant">
+                          <span className="flex items-center gap-2">
+                            <XCircle className="w-4 h-4 text-destructive" />
+                            Não Conforme
+                          </span>
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
               </div>
 
               {/* Observations */}
@@ -449,7 +680,7 @@ export default function SiteVisit() {
                 variant="accent" 
                 className="w-full" 
                 size="lg"
-                disabled={!purpose || !observations.trim()}
+                disabled={!purpose || !observations.trim() || (ppePhoto && !ppeCompliance)}
                 onClick={() => setStep('confirm')}
               >
                 Revisar Visita
@@ -502,6 +733,62 @@ export default function SiteVisit() {
                   <span className="font-medium">{formatDistance(checkInData.distance)}</span>
                 </div>
               </div>
+            </div>
+
+            {/* PPE Compliance Summary */}
+            <div className={cn(
+              "touch-card mb-4 border-l-4",
+              getPpeStatus() === 'compliant' ? "border-l-success" : "border-l-destructive"
+            )}>
+              <div className="flex items-center gap-2 mb-3">
+                <HardHat className={cn(
+                  "w-5 h-5",
+                  getPpeStatus() === 'compliant' ? "text-success" : "text-destructive"
+                )} />
+                <span className={cn(
+                  "font-semibold",
+                  getPpeStatus() === 'compliant' ? "text-success" : "text-destructive"
+                )}>
+                  EPI: {getPpeStatus() === 'compliant' ? 'Conforme' : 'Não Conforme'}
+                </span>
+              </div>
+              <div className="space-y-2 text-sm">
+                <div className="flex flex-wrap gap-2">
+                  {ppeChecklist.helmet && (
+                    <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Capacete ✓</span>
+                  )}
+                  {ppeChecklist.safetyGlasses && (
+                    <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Óculos ✓</span>
+                  )}
+                  {ppeChecklist.gloves && (
+                    <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Luvas ✓</span>
+                  )}
+                  {ppeChecklist.harnessApplicable && ppeChecklist.safetyHarness && (
+                    <span className="px-2 py-1 bg-success/10 text-success rounded text-xs">Cinto ✓</span>
+                  )}
+                  {ppeChecklist.harnessApplicable && !ppeChecklist.safetyHarness && (
+                    <span className="px-2 py-1 bg-destructive/10 text-destructive rounded text-xs">Cinto ✗</span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between pt-2">
+                  <span className="text-muted-foreground">Foto EPI</span>
+                  <span className={cn(
+                    "font-medium",
+                    ppePhoto ? "text-success" : "text-destructive"
+                  )}>
+                    {ppePhoto ? 'Capturada ✓' : 'Não capturada ✗'}
+                  </span>
+                </div>
+              </div>
+              {ppePhoto && (
+                <div className="mt-3">
+                  <img 
+                    src={ppePhoto} 
+                    alt="Foto EPI" 
+                    className="w-full aspect-video object-cover rounded-lg"
+                  />
+                </div>
+              )}
             </div>
 
             {/* Visit Summary */}
