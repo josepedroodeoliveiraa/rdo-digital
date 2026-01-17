@@ -1,43 +1,70 @@
 import { DailyRecord } from '@/types';
 import { isToday, parseISO } from 'date-fns';
 
-export type DailyRecordStatus = 'complete' | 'incomplete' | 'blocked';
+// Status hierarchy:
+// - complete: All requirements met, finalized
+// - warning: Non-critical issues (missing check-in)
+// - incomplete: In progress, not finalized
+// - blocked: Critical safety/compliance issues (missing EPI, service photos)
+export type DailyRecordStatus = 'complete' | 'warning' | 'incomplete' | 'blocked';
 
 export interface DailyRecordStatusInfo {
   status: DailyRecordStatus;
   missingItems: string[];
+  warningItems: string[];  // Non-critical warnings
+  criticalItems: string[]; // Critical/blocking issues
 }
 
 /**
  * Analyzes a Daily Record to determine its status.
  * 
- * - Blocked: Missing check-in, EPI photos, or service photos
- * - Complete: Finalized and all requirements met
- * - Incomplete: In progress, not yet finalized
+ * Severity levels:
+ * - WARNING (yellow): Missing check-in - important but not safety-critical
+ * - BLOCKED (red): Missing EPI photos, service photos - safety/compliance critical
+ * - COMPLETE (green): All requirements met
+ * - INCOMPLETE (gray): In progress
  */
 export function getDailyRecordStatus(record: DailyRecord): DailyRecordStatusInfo {
-  const missingItems: string[] = [];
+  const warningItems: string[] = [];
+  const criticalItems: string[] = [];
   
-  // Check for blocking conditions
+  // Check for conditions
   const hasCheckIn = !!record.checkIn;
   const hasEpiPhotos = record.epiPhotos.length > 0;
   const hasServicePhotos = record.servicePhotos.length > 0;
   
+  // Missing check-in is a WARNING (non-critical)
   if (!hasCheckIn) {
-    missingItems.push('Check-in não realizado');
-  }
-  if (!hasEpiPhotos) {
-    missingItems.push('Fotos de EPI pendentes');
-  }
-  if (!hasServicePhotos) {
-    missingItems.push('Fotos do serviço pendentes');
+    warningItems.push('Registro diário sem check-in');
   }
   
-  // If any blocking condition, status is blocked
-  if (missingItems.length > 0) {
+  // Missing EPI/Service photos are CRITICAL (safety/compliance)
+  if (!hasEpiPhotos) {
+    criticalItems.push('Fotos de EPI pendentes');
+  }
+  if (!hasServicePhotos) {
+    criticalItems.push('Fotos do serviço pendentes');
+  }
+  
+  const missingItems = [...warningItems, ...criticalItems];
+  
+  // If critical items exist, status is blocked (red)
+  if (criticalItems.length > 0) {
     return {
       status: 'blocked',
-      missingItems
+      missingItems,
+      warningItems,
+      criticalItems
+    };
+  }
+  
+  // If only warnings exist, status is warning (yellow)
+  if (warningItems.length > 0) {
+    return {
+      status: 'warning',
+      missingItems,
+      warningItems,
+      criticalItems: []
     };
   }
   
@@ -45,14 +72,18 @@ export function getDailyRecordStatus(record: DailyRecord): DailyRecordStatusInfo
   if (record.isFinalized) {
     return {
       status: 'complete',
-      missingItems: []
+      missingItems: [],
+      warningItems: [],
+      criticalItems: []
     };
   }
   
   // Otherwise, it's incomplete (in progress)
   return {
     status: 'incomplete',
-    missingItems: []
+    missingItems: [],
+    warningItems: [],
+    criticalItems: []
   };
 }
 
@@ -107,12 +138,19 @@ export function getStatusStyles(status: DailyRecordStatus): {
         borderColor: 'border-success',
         label: 'Completo'
       };
-    case 'incomplete':
+    case 'warning':
       return {
         bgColor: 'bg-warning/10',
         textColor: 'text-warning',
         borderColor: 'border-warning',
-        label: 'Incompleto'
+        label: 'Atenção'
+      };
+    case 'incomplete':
+      return {
+        bgColor: 'bg-muted/50',
+        textColor: 'text-muted-foreground',
+        borderColor: 'border-muted',
+        label: 'Em Andamento'
       };
     case 'blocked':
       return {

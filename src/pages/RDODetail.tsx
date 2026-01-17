@@ -526,15 +526,15 @@ export default function RDODetail() {
                           </div>
                         </div>
                         
-                        {/* Missing Items Warning */}
-                        {statusInfo.status === 'blocked' && (
+                        {/* Critical Items Warning - Red */}
+                        {statusInfo.status === 'blocked' && statusInfo.criticalItems.length > 0 && (
                           <div className="mt-2 p-2 rounded-md bg-destructive/10 text-destructive">
                             <div className="flex items-start gap-2 text-xs">
                               <Ban className="w-4 h-4 shrink-0 mt-0.5" />
                               <div>
-                                <p className="font-semibold">Registro bloqueado</p>
+                                <p className="font-semibold">Itens críticos pendentes</p>
                                 <ul className="mt-1 space-y-0.5">
-                                  {statusInfo.missingItems.map((item, idx) => (
+                                  {statusInfo.criticalItems.map((item, idx) => (
                                     <li key={idx}>• {item}</li>
                                   ))}
                                 </ul>
