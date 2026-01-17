@@ -98,6 +98,20 @@ export function canValidateProject(user: User, _rdo: RDO): PermissionResult {
 }
 
 /**
+ * Check if user can validate scaffold (edit scaffold validation status)
+ * Only Supervisors and Managers can validate scaffolds
+ */
+export function canValidateScaffold(user: User, _rdo: RDO): PermissionResult {
+  if (user.role === 'supervisor' || user.role === 'manager') {
+    return { allowed: true };
+  }
+  return {
+    allowed: false,
+    reason: 'Apenas supervisores podem validar andaimes.'
+  };
+}
+
+/**
  * Get label for work type
  */
 export function getWorkTypeLabel(workType: WorkType): string {

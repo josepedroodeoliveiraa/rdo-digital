@@ -15,7 +15,7 @@ import {
   getDailyRecordStatus, 
   getStatusStyles 
 } from '@/lib/dailyRecordStatus';
-import { canCreateDailyLog, canValidateProject, getWorkTypeLabel } from '@/lib/permissions';
+import { canCreateDailyLog, canValidateProject, canValidateScaffold, getWorkTypeLabel } from '@/lib/permissions';
 import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
 import { ScaffoldValidationModal } from '@/components/rdo/ScaffoldValidationModal';
 import { RDOValidationStatus, ScaffoldValidationStatus } from '@/types';
@@ -69,7 +69,7 @@ export default function RDODetail() {
     : null;
   
   // Check if user can validate scaffold (supervisors/managers only)
-  const canValidateScaffold = currentUser.role === 'supervisor' || currentUser.role === 'manager';
+  const scaffoldPermission = canValidateScaffold(currentUser, rdo);
   
   // Scaffold validation only applicable during execution
   const isExecutionPhase = rdo.status === 'execution';
@@ -283,7 +283,7 @@ export default function RDODetail() {
                   )}
                   
                   {/* Action Button - Supervisors/Managers can validate */}
-                  {canValidateScaffold && !isProjectLocked && (
+                  {scaffoldPermission.allowed && !isProjectLocked && (
                     <div className="mt-3">
                       <Button
                         variant={scaffoldStatus?.status === 'onsite_approved' ? 'outline' : 'accent'}
@@ -298,6 +298,16 @@ export default function RDODetail() {
                           ? 'Refazer Validação de Andaime'
                           : 'Atualizar Validação'}
                       </Button>
+                    </div>
+                  )}
+                  
+                  {/* View-only notice for non-authorized users */}
+                  {!scaffoldPermission.allowed && (
+                    <div className="mt-3 p-2 rounded bg-muted/50 border border-border">
+                      <p className="text-xs text-muted-foreground flex items-center gap-1">
+                        <Lock className="w-3.5 h-3.5" />
+                        {scaffoldPermission.reason}
+                      </p>
                     </div>
                   )}
                 </div>
