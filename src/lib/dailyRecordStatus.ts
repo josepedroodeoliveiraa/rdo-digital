@@ -35,7 +35,7 @@ export function getDailyRecordStatus(record: DailyRecord): DailyRecordStatusInfo
   
   // Missing check-in is a WARNING (non-critical)
   if (!hasCheckIn) {
-    warningItems.push('Registro diário sem check-in');
+    warningItems.push('Registro diário criado sem check-in. O registro permanece bloqueado até regularização.');
   }
   
   // Missing EPI/Service photos are CRITICAL (safety/compliance)

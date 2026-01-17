@@ -490,7 +490,7 @@ export default function RDODetail() {
                         <div className="mt-2 p-2 rounded-md bg-warning/10 border border-warning/20">
                           <p className="text-xs text-warning font-medium flex items-center gap-1.5">
                             <AlertTriangle className="w-3.5 h-3.5" />
-                            Registro diário sem check-in
+                            Registro diário criado sem check-in
                           </p>
                         </div>
                       )}

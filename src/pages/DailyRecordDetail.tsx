@@ -141,19 +141,16 @@ export default function DailyRecordDetail() {
         </div>
 
         <div className="px-4 py-4 space-y-4">
-          {/* Consolidated Missing Check-in Warning */}
+          {/* Consolidated Missing Check-in Warning - Single message */}
           {!hasCheckIn && (
             <div className="touch-card border-warning border-2 bg-warning/5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
                   <AlertTriangle className="w-5 h-5 text-warning" />
                 </div>
-                <div>
-                  <p className="font-semibold text-warning">Registro diário sem check-in</p>
-                  <p className="text-sm text-muted-foreground">
-                    O check-in não foi realizado para este registro
-                  </p>
-                </div>
+                <p className="text-sm text-warning font-medium">
+                  Registro diário criado sem check-in. O registro permanece bloqueado até regularização.
+                </p>
               </div>
             </div>
           )}
