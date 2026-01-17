@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -15,10 +16,14 @@ import {
   findTodayRecord, 
   getStatusStyles 
 } from '@/lib/dailyRecordStatus';
-import { canCreateDailyLog, getWorkTypeLabel } from '@/lib/permissions';
+import { canCreateDailyLog, canValidateProject, getWorkTypeLabel } from '@/lib/permissions';
+import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
+import { RDOValidationStatus } from '@/types';
 
 export default function RDODetail() {
   const { id } = useParams();
+  const [showValidationModal, setShowValidationModal] = useState(false);
+  
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
 
@@ -34,6 +39,23 @@ export default function RDODetail() {
 
   const workTypeLabel = getWorkTypeLabel(rdo.workType);
   const createPermission = canCreateDailyLog(currentUser, rdo);
+  const validatePermission = canValidateProject(currentUser, rdo);
+  
+  // Check if project is already validated (locked)
+  const isProjectLocked = !!rdo.validationStatus;
+  
+  // Check if project can be validated (must be in finishing or execution/pending with records)
+  const canBeValidated = validatePermission.allowed && 
+    !isProjectLocked && 
+    (rdo.status === 'finishing' || rdo.status === 'execution' || rdo.status === 'pending') &&
+    rdo.dailyRecords.length > 0;
+
+  const handleValidationSubmit = (status: RDOValidationStatus, comment: string) => {
+    console.log('Validation submitted:', { status, comment });
+    // In real app, this would update the RDO
+    setShowValidationModal(false);
+    // Show success feedback
+  };
 
   return (
     <AppLayout title={rdo.client}>
@@ -114,8 +136,16 @@ export default function RDODetail() {
           {/* Daily Records Section */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h4 className="section-title">Registros Diários</h4>
-              {(rdo.status === 'execution' || rdo.status === 'pending') && (() => {
+              <div className="flex items-center gap-2">
+                <h4 className="section-title">Registros Diários</h4>
+                {isProjectLocked && (
+                  <Badge variant="outline" className="text-xs text-muted-foreground border-muted-foreground">
+                    <Lock className="w-3 h-3 mr-1" />
+                    Bloqueados
+                  </Badge>
+                )}
+              </div>
+              {!isProjectLocked && (rdo.status === 'execution' || rdo.status === 'pending') && (() => {
                 const todayRecord = findTodayRecord(rdo.dailyRecords);
                 if (todayRecord) {
                   // Today's record exists - open it instead
@@ -151,8 +181,23 @@ export default function RDODetail() {
               })()}
             </div>
 
+            {/* Locked Project Warning */}
+            {isProjectLocked && (
+              <div className="mb-3 p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex items-start gap-2 text-sm">
+                  <Lock className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground">Projeto validado</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">
+                      Os registros diários estão bloqueados e não podem ser alterados.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Permission Warning for Supervisors on own_team projects */}
-            {!createPermission.allowed && currentUser.role === 'supervisor' && (
+            {!isProjectLocked && !createPermission.allowed && currentUser.role === 'supervisor' && (
               <div className="mb-3 p-3 rounded-lg bg-muted/50 border border-border">
                 <div className="flex items-start gap-2 text-sm">
                   <Lock className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
@@ -170,7 +215,7 @@ export default function RDODetail() {
               <div className="touch-card text-center py-8">
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
-                {createPermission.allowed && (
+                {!isProjectLocked && createPermission.allowed && (
                   <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" className="mt-4">
                       <Plus className="w-4 h-4 mr-2" />
@@ -333,26 +378,87 @@ export default function RDODetail() {
           )}
 
           {/* Validation Status */}
-          {rdo.validationStatus && (
+          {rdo.validationStatus ? (
             <div className={cn(
               "touch-card border-l-4",
               rdo.validationStatus === 'approved' && "border-l-success bg-success/5",
               rdo.validationStatus === 'approved_with_remarks' && "border-l-warning bg-warning/5",
               rdo.validationStatus === 'rejected' && "border-l-destructive bg-destructive/5"
             )}>
-              <h4 className="section-title mb-2">Validação Final</h4>
-              <p className="font-semibold text-foreground mb-1">
-                {rdo.validationStatus === 'approved' && 'Aprovada'}
-                {rdo.validationStatus === 'approved_with_remarks' && 'Aprovada com Ressalvas'}
-                {rdo.validationStatus === 'rejected' && 'Reprovada'}
-              </p>
-              {rdo.validationComment && (
-                <p className="text-sm text-muted-foreground">{rdo.validationComment}</p>
-              )}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    {rdo.validationStatus === 'approved' && <CheckCircle className="w-5 h-5 text-success" />}
+                    {rdo.validationStatus === 'approved_with_remarks' && <AlertTriangle className="w-5 h-5 text-warning" />}
+                    {rdo.validationStatus === 'rejected' && <Ban className="w-5 h-5 text-destructive" />}
+                    <h4 className="section-title">Validação Final</h4>
+                  </div>
+                  <p className="font-semibold text-foreground mb-1">
+                    {rdo.validationStatus === 'approved' && 'Aprovada'}
+                    {rdo.validationStatus === 'approved_with_remarks' && 'Aprovada com Ressalvas'}
+                    {rdo.validationStatus === 'rejected' && 'Reprovada'}
+                  </p>
+                  {rdo.validationComment && (
+                    <p className="text-sm text-muted-foreground">{rdo.validationComment}</p>
+                  )}
+                  {rdo.validatedAt && (
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Validado em {format(new Date(rdo.validatedAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+                    </p>
+                  )}
+                </div>
+                <Badge variant="outline" className="shrink-0 text-muted-foreground border-muted-foreground">
+                  <Lock className="w-3 h-3 mr-1" />
+                  Bloqueado
+                </Badge>
+              </div>
             </div>
-          )}
+          ) : canBeValidated ? (
+            <div className="touch-card border-2 border-dashed border-accent">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-full bg-accent/10 flex items-center justify-center shrink-0">
+                  <FileCheck className="w-5 h-5 text-accent" />
+                </div>
+                <div className="flex-1">
+                  <h4 className="font-semibold text-foreground mb-1">Finalizar Projeto</h4>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    Revise os registros diários e valide o projeto para concluir a obra.
+                  </p>
+                  <Button 
+                    variant="accent" 
+                    className="w-full sm:w-auto"
+                    onClick={() => setShowValidationModal(true)}
+                  >
+                    <FileCheck className="w-4 h-4 mr-2" />
+                    Validar e Finalizar
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : validatePermission.allowed && !isProjectLocked && rdo.dailyRecords.length === 0 ? (
+            <div className="touch-card bg-muted/30">
+              <div className="flex items-start gap-3">
+                <Shield className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground">Validação indisponível</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    É necessário ter pelo menos um registro diário para validar o projeto.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
+      
+      {/* Validation Modal */}
+      <ProjectValidationModal
+        isOpen={showValidationModal}
+        onClose={() => setShowValidationModal(false)}
+        onSubmit={handleValidationSubmit}
+        projectName={rdo.client}
+        dailyRecordsCount={rdo.dailyRecords.length}
+      />
     </AppLayout>
   );
 }
