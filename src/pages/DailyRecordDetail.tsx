@@ -122,6 +122,7 @@ export default function DailyRecordDetail() {
               )}>
                 {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
                 {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
+                {statusInfo.status === 'warning' && <AlertTriangle className="w-5 h-5" />}
                 {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
               </div>
               <div>
@@ -235,23 +236,71 @@ export default function DailyRecordDetail() {
             </div>
           </div>
 
-          {/* Blocked Warning */}
-          {statusInfo.status === 'blocked' && (
-            <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20">
-              <div className="flex items-start gap-3">
-                <Ban className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-destructive">Registro Bloqueado</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Este registro não pode ser finalizado até que todos os itens obrigatórios sejam preenchidos:
-                  </p>
-                  <ul className="mt-2 space-y-1 text-sm text-destructive">
-                    {statusInfo.missingItems.map((item, idx) => (
-                      <li key={idx}>• {item}</li>
-                    ))}
-                  </ul>
-                </div>
+          {/* Status Summary - Show completed vs pending items */}
+          {(statusInfo.status === 'blocked' || statusInfo.status === 'warning') && (
+            <div className="touch-card border border-border">
+              <h4 className="section-title mb-3">Resumo do Registro</h4>
+              
+              {/* Completed Items - Always show what's done */}
+              <div className="space-y-2 mb-4">
+                <p className="text-xs font-medium text-success uppercase tracking-wide">Itens Concluídos</p>
+                {hasCheckIn && (
+                  <div className="flex items-center gap-2 text-sm text-success">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Check-in realizado às {record.checkIn?.time}</span>
+                  </div>
+                )}
+                {hasEpiPhotos && (
+                  <div className="flex items-center gap-2 text-sm text-success">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>{record.epiPhotos.length} foto(s) de EPI enviada(s)</span>
+                  </div>
+                )}
+                {hasServicePhotos && (
+                  <div className="flex items-center gap-2 text-sm text-success">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>{record.servicePhotos.length} foto(s) do serviço enviada(s)</span>
+                  </div>
+                )}
+                {record.servicesDescription && (
+                  <div className="flex items-center gap-2 text-sm text-success">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Descrição do serviço preenchida</span>
+                  </div>
+                )}
+                {!hasCheckIn && !hasEpiPhotos && !hasServicePhotos && !record.servicesDescription && (
+                  <p className="text-sm text-muted-foreground italic">Nenhum item concluído ainda</p>
+                )}
               </div>
+
+              {/* Warning Items - Yellow */}
+              {statusInfo.warningItems.length > 0 && (
+                <div className="space-y-2 mb-4">
+                  <p className="text-xs font-medium text-warning uppercase tracking-wide">Itens Pendentes (Atenção)</p>
+                  {statusInfo.warningItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-sm text-warning">
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Critical Items - Red */}
+              {statusInfo.criticalItems.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-destructive uppercase tracking-wide">Itens Críticos (Obrigatórios)</p>
+                  {statusInfo.criticalItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center gap-2 text-sm text-destructive">
+                      <Ban className="w-4 h-4" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                  <p className="text-xs text-muted-foreground mt-2">
+                    O registro não pode ser finalizado sem os itens críticos.
+                  </p>
+                </div>
+              )}
             </div>
           )}
 
