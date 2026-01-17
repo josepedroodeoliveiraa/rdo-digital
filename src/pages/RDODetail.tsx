@@ -475,28 +475,29 @@ export default function RDODetail() {
                             </Badge>
                           </div>
                           <p className="text-sm text-muted-foreground">
-                            {record.checkIn ? `Check-in: ${record.checkIn.time}` : 'Sem check-in'} 
-                            {record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}
+                            {record.checkIn 
+                              ? `Check-in: ${record.checkIn.time}${record.checkOut ? ` • Check-out: ${record.checkOut.time}` : ''}`
+                              : ''
+                            }
+                            {!record.checkIn && record.checkOut && `Check-out: ${record.checkOut.time}`}
                           </p>
                         </div>
                         <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-2" />
                       </div>
                       
+                      {/* Consolidated Missing Check-in Warning */}
+                      {!hasCheckIn && (
+                        <div className="mt-2 p-2 rounded-md bg-warning/10 border border-warning/20">
+                          <p className="text-xs text-warning font-medium flex items-center gap-1.5">
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            Registro diário sem check-in
+                          </p>
+                        </div>
+                      )}
+                      
                       {/* Compliance Indicators */}
                       <div className="mt-3 pt-3 border-t border-border/50">
                         <div className="flex items-center gap-4 flex-wrap">
-                          {/* Check-in Indicator */}
-                          <div className={cn(
-                            "flex items-center gap-1.5 text-xs font-medium",
-                            hasCheckIn ? "text-success" : "text-destructive"
-                          )}>
-                            {hasCheckIn ? (
-                              <CheckCircle className="w-4 h-4" />
-                            ) : (
-                              <AlertTriangle className="w-4 h-4" />
-                            )}
-                            <span>Check-in</span>
-                          </div>
                           
                           {/* EPI Photos Indicator */}
                           <div className={cn(

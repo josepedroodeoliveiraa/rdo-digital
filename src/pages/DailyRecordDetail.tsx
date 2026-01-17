@@ -140,31 +140,44 @@ export default function DailyRecordDetail() {
         </div>
 
         <div className="px-4 py-4 space-y-4">
+          {/* Consolidated Missing Check-in Warning */}
+          {!hasCheckIn && (
+            <div className="touch-card border-warning border-2 bg-warning/5">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center">
+                  <AlertTriangle className="w-5 h-5 text-warning" />
+                </div>
+                <div>
+                  <p className="font-semibold text-warning">Registro diário sem check-in</p>
+                  <p className="text-sm text-muted-foreground">
+                    O check-in não foi realizado para este registro
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Compliance Indicators */}
           <div className="touch-card">
             <h4 className="section-title mb-3">Itens Obrigatórios</h4>
             <div className="space-y-3">
-              {/* Check-in */}
-              <div className={cn(
-                "flex items-center justify-between p-3 rounded-lg border",
-                hasCheckIn ? "bg-success/5 border-success/20" : "bg-destructive/5 border-destructive/20"
-              )}>
-                <div className="flex items-center gap-3">
-                  <div className={cn(
-                    "w-8 h-8 rounded-full flex items-center justify-center",
-                    hasCheckIn ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
-                  )}>
-                    {hasCheckIn ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+              {/* Check-in - Only show if completed */}
+              {hasCheckIn && (
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-success/5 border-success/20">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full flex items-center justify-center bg-success/10 text-success">
+                      <CheckCircle className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">Check-in</p>
+                      <p className="text-sm text-muted-foreground">
+                        Realizado às {record.checkIn?.time}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="font-medium text-foreground">Check-in</p>
-                    <p className="text-sm text-muted-foreground">
-                      {hasCheckIn ? `Realizado às ${record.checkIn?.time}` : 'Pendente'}
-                    </p>
-                  </div>
+                  <MapPin className="w-5 h-5 text-success" />
                 </div>
-                {hasCheckIn && <MapPin className="w-5 h-5 text-success" />}
-              </div>
+              )}
 
               {/* EPI Photos */}
               <div className={cn(
