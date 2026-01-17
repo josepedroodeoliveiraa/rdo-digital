@@ -316,8 +316,12 @@ export default function DailyRecordNew() {
     return scaffoldPhoto && scaffoldPhotoSource && scaffoldApproval !== 'pending';
   };
 
-  // Check if scaffold is blocking (required but not approved by supervisor)
+  // Scaffold validation is ONLY available when project status is 'execution'
+  const isExecutionPhase = rdo.status === 'execution';
+
+  // Check if scaffold is blocking (only during execution phase)
   const isScaffoldBlocking = () => {
+    if (!isExecutionPhase) return false; // No blocking outside execution phase
     if (workAtHeight === false) return false;
     if (scaffoldApproval === 'pending') return true;
     if (scaffoldApproval === 'rejected') return true;
@@ -326,6 +330,7 @@ export default function DailyRecordNew() {
 
   // Get scaffold blocking reason
   const getScaffoldBlockingReason = (): string => {
+    if (!isExecutionPhase) return '';
     if (workAtHeight === false) return '';
     if (scaffoldApproval === 'rejected') {
       return 'A validação visual do andaime foi REJEITADA. Corrija os problemas de segurança antes de continuar.';
@@ -338,7 +343,8 @@ export default function DailyRecordNew() {
 
   // Check if form can be finalized
   const canFinalize = () => {
-    const scaffoldOk = workAtHeight === false || scaffoldApproval === 'approved';
+    // Scaffold validation only required during execution with work at height
+    const scaffoldOk = !isExecutionPhase || workAtHeight === false || scaffoldApproval === 'approved';
     const ppeOk = !!ppePhoto;
     const servicesOk = servicePhotos.length > 0 && serviceDescription.trim().length > 0;
     const signatureOk = responsibleName.trim() && signatureConfirmed;
@@ -393,10 +399,12 @@ export default function DailyRecordNew() {
     navigate(`/rdos/${rdo.id}`);
   };
 
-  // Step indicator
+  const scaffoldValidationAvailable = isExecutionPhase && workAtHeight === true;
+
+  // Step indicator - scaffold only shows during execution phase
   const steps = [
     { key: 'overview', label: 'Início' },
-    ...(workAtHeight ? [{ key: 'scaffold', label: 'Andaime' }] : []),
+    ...(scaffoldValidationAvailable ? [{ key: 'scaffold', label: 'Andaime' }] : []),
     { key: 'ppe', label: 'EPI' },
     { key: 'services', label: 'Serviços' },
     { key: 'signature', label: 'Assinatura' },
@@ -414,8 +422,8 @@ export default function DailyRecordNew() {
           </p>
         </div>
 
-        {/* Work at Height Blocked Banner */}
-        {workAtHeight && isScaffoldBlocking() && step !== 'overview' && (
+        {/* Work at Height Blocked Banner - only during execution */}
+        {isExecutionPhase && workAtHeight && isScaffoldBlocking() && step !== 'overview' && (
           <div className="px-4 py-3 bg-destructive text-destructive-foreground">
             <div className="flex items-center gap-2">
               <Lock className="w-5 h-5 shrink-0" />
@@ -462,38 +470,57 @@ export default function DailyRecordNew() {
               </p>
             </div>
 
-            {/* Work at Height Question */}
-            <div className="touch-card border-info border-2 mb-4">
-              <div className="flex items-center gap-2 mb-3">
-                <Construction className="w-5 h-5 text-info" />
-                <span className="font-semibold">Trabalho em Altura</span>
+            {/* Work at Height Question - Only during Execution phase */}
+            {isExecutionPhase ? (
+              <div className="touch-card border-info border-2 mb-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Construction className="w-5 h-5 text-info" />
+                  <span className="font-semibold">Trabalho em Altura</span>
+                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Há trabalho em altura envolvido hoje? (andaimes, escadas, plataformas)
+                </p>
+                <div className="flex gap-3">
+                  <Button
+                    variant={workAtHeight === true ? "default" : "outline"}
+                    className={cn("flex-1", workAtHeight === true && "bg-info hover:bg-info/90")}
+                    onClick={() => setWorkAtHeight(true)}
+                  >
+                    Sim
+                  </Button>
+                  <Button
+                    variant={workAtHeight === false ? "default" : "outline"}
+                    className="flex-1"
+                    onClick={() => setWorkAtHeight(false)}
+                  >
+                    Não
+                  </Button>
+                </div>
               </div>
-              <p className="text-sm text-muted-foreground mb-4">
-                Há trabalho em altura envolvido hoje? (andaimes, escadas, plataformas)
-              </p>
-              <div className="flex gap-3">
-                <Button
-                  variant={workAtHeight === true ? "default" : "outline"}
-                  className={cn("flex-1", workAtHeight === true && "bg-info hover:bg-info/90")}
-                  onClick={() => setWorkAtHeight(true)}
-                >
-                  Sim
-                </Button>
-                <Button
-                  variant={workAtHeight === false ? "default" : "outline"}
-                  className="flex-1"
-                  onClick={() => setWorkAtHeight(false)}
-                >
-                  Não
-                </Button>
+            ) : (
+              <div className="touch-card border-muted border-2 mb-4 bg-muted/20">
+                <div className="flex items-center gap-2 mb-3">
+                  <Construction className="w-5 h-5 text-muted-foreground" />
+                  <span className="font-semibold text-muted-foreground">Validação de Andaime</span>
+                  <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">Não Aplicável</span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  A validação de andaime é necessária <strong>apenas durante a fase de Execução</strong> do projeto.
+                </p>
+                <div className="mt-3 p-2 rounded bg-muted/50 border border-muted">
+                  <p className="text-xs text-muted-foreground">
+                    <Clock className="w-3 h-3 inline mr-1" />
+                    Status atual do projeto: <strong className="text-foreground">{rdo.status === 'pending' ? 'Pendente' : rdo.status === 'planning' ? 'Planejamento' : rdo.status === 'production' ? 'Produção' : rdo.status === 'transit' ? 'Trânsito' : rdo.status === 'finishing' ? 'Acabamento' : rdo.status === 'completed' ? 'Concluído' : rdo.status}</strong>
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Structure Preview */}
             <div className="touch-card bg-muted/30 mb-4">
               <h4 className="font-semibold text-foreground mb-3 text-sm">Etapas do Registro:</h4>
               <div className="space-y-2">
-                {workAtHeight && (
+                {scaffoldValidationAvailable && (
                   <div className="flex items-center gap-2 text-sm">
                     <Construction className="w-4 h-4 text-info" />
                     <span>Validação Visual de Andaime</span>
@@ -521,8 +548,15 @@ export default function DailyRecordNew() {
                 variant="accent" 
                 className="w-full" 
                 size="lg"
-                disabled={workAtHeight === null}
-                onClick={() => setStep(workAtHeight ? 'scaffold' : 'ppe')}
+                disabled={isExecutionPhase ? workAtHeight === null : false}
+                onClick={() => {
+                  // Scaffold step only during execution with work at height
+                  if (scaffoldValidationAvailable) {
+                    setStep('scaffold');
+                  } else {
+                    setStep('ppe');
+                  }
+                }}
               >
                 Iniciar Registro
                 <ChevronRight className="w-5 h-5 ml-2" />
