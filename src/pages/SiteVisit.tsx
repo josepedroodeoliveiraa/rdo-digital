@@ -349,15 +349,18 @@ export default function SiteVisit() {
     <AppLayout title="Visita à Obra">
       <div className="animate-fade-in min-h-[calc(100vh-180px)] flex flex-col">
         
-        {/* Info Banner */}
+        {/* Info Banner - Mandatory Structure */}
         <div className="px-4 py-3 bg-info/10 border-b border-info/20">
           <div className="flex items-start gap-2">
             <Eye className="w-5 h-5 text-info shrink-0 mt-0.5" />
             <div className="text-sm">
-              <p className="font-medium text-info">Visita de Supervisor</p>
-              <p className="text-muted-foreground">
-                Check-in com GPS + foto = comprovação automática de presença
-              </p>
+              <p className="font-medium text-info">Relatório de Visita à Obra — Estrutura Obrigatória</p>
+              <ul className="text-muted-foreground mt-1 space-y-0.5 text-xs">
+                <li>✓ Check-in: GPS validado + data/hora + foto presencial</li>
+                <li>✓ Segurança: EPI + Andaimes (foto obrigatória quando aplicável)</li>
+                <li>✓ Sem foto = status automático "Não Conforme"</li>
+                <li>✓ Assinatura digital obrigatória do supervisor</li>
+              </ul>
             </div>
           </div>
         </div>
@@ -598,10 +601,13 @@ export default function SiteVisit() {
               </div>
             </div>
 
-            <h2 className="text-lg font-bold text-foreground mb-4">Relatório da Visita</h2>
-            <p className="text-sm text-muted-foreground mb-4">
-              Sua presença foi comprovada. Complete o relatório abaixo.
-            </p>
+            <h2 className="text-lg font-bold text-foreground mb-2">Relatório da Visita</h2>
+            <div className="mb-4 p-2 rounded bg-warning/10 border border-warning/20">
+              <p className="text-xs text-warning font-medium">
+                ⚠️ CAMPOS OBRIGATÓRIOS: Objetivo, EPI com foto, Andaimes (quando aplicável) com foto, e Observações.
+                Sem fotos = status "Não Conforme" automático.
+              </p>
+            </div>
 
             <div className="space-y-4 flex-1 overflow-y-auto">
               {/* Purpose */}
@@ -619,11 +625,22 @@ export default function SiteVisit() {
                 </Select>
               </div>
 
-              {/* PPE Compliance Section */}
-              <div className="touch-card border-l-4 border-l-warning">
-                <div className="flex items-center gap-2 mb-3">
-                  <HardHat className="w-5 h-5 text-warning" />
-                  <span className="font-semibold">Verificação de EPI *</span>
+              {/* PPE Compliance Section - MANDATORY */}
+              <div className={cn(
+                "touch-card border-l-4",
+                ppePhoto ? "border-l-success" : "border-l-destructive"
+              )}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <HardHat className={cn("w-5 h-5", ppePhoto ? "text-success" : "text-destructive")} />
+                    <span className="font-semibold">Verificação de EPI</span>
+                  </div>
+                  <span className={cn(
+                    "text-xs font-bold px-2 py-1 rounded",
+                    ppePhoto ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"
+                  )}>
+                    {ppePhoto ? "FOTO ✓" : "FOTO OBRIGATÓRIA"}
+                  </span>
                 </div>
                 
                 {/* PPE Checklist */}
@@ -727,10 +744,15 @@ export default function SiteVisit() {
                   )}
                   
                   {!ppePhoto && (
-                    <p className="text-xs text-destructive flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" />
-                      Sem foto, o status será marcado como "Não Conforme"
-                    </p>
+                    <div className="p-2 rounded bg-destructive/10 border border-destructive/20">
+                      <p className="text-xs text-destructive flex items-center gap-1 font-medium">
+                        <AlertTriangle className="w-3 h-3" />
+                        ATENÇÃO: Foto de EPI é OBRIGATÓRIA
+                      </p>
+                      <p className="text-xs text-destructive/80 mt-1">
+                        Sem foto, o status será automaticamente "Não Conforme" e um alerta será gerado.
+                      </p>
+                    </div>
                   )}
                 </div>
 
@@ -764,11 +786,29 @@ export default function SiteVisit() {
                 )}
               </div>
 
-              {/* Scaffold Safety Section */}
-              <div className="touch-card border-l-4 border-l-info">
-                <div className="flex items-center gap-2 mb-3">
-                  <Construction className="w-5 h-5 text-info" />
-                  <span className="font-semibold">Verificação de Andaimes</span>
+              {/* Scaffold Safety Section - MANDATORY WHEN APPLICABLE */}
+              <div className={cn(
+                "touch-card border-l-4",
+                scaffoldCompliance === 'not_applicable' ? "border-l-muted-foreground" :
+                scaffoldPhoto ? "border-l-success" : "border-l-destructive"
+              )}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <Construction className={cn(
+                      "w-5 h-5",
+                      scaffoldCompliance === 'not_applicable' ? "text-muted-foreground" :
+                      scaffoldPhoto ? "text-success" : "text-destructive"
+                    )} />
+                    <span className="font-semibold">Verificação de Andaimes / Trabalho em Altura</span>
+                  </div>
+                  {scaffoldCompliance && scaffoldCompliance !== 'not_applicable' && (
+                    <span className={cn(
+                      "text-xs font-bold px-2 py-1 rounded",
+                      scaffoldPhoto ? "bg-success/20 text-success" : "bg-destructive/20 text-destructive"
+                    )}>
+                      {scaffoldPhoto ? "FOTO ✓" : "FOTO OBRIGATÓRIA"}
+                    </span>
+                  )}
                 </div>
                 
                 {/* Scaffold Applicability */}
@@ -883,10 +923,15 @@ export default function SiteVisit() {
                       )}
                       
                       {!scaffoldPhoto && (
-                        <p className="text-xs text-destructive flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3" />
-                          Sem foto, o status será marcado como "Não Conforme"
-                        </p>
+                        <div className="p-2 rounded bg-destructive/10 border border-destructive/20">
+                          <p className="text-xs text-destructive flex items-center gap-1 font-medium">
+                            <AlertTriangle className="w-3 h-3" />
+                            ATENÇÃO: Foto do andaime é OBRIGATÓRIA
+                          </p>
+                          <p className="text-xs text-destructive/80 mt-1">
+                            Sem foto, o status será automaticamente "Não Conforme" e um alerta será gerado.
+                          </p>
+                        </div>
                       )}
                     </div>
                   </>
