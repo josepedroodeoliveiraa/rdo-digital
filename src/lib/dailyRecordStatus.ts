@@ -58,9 +58,36 @@ export function getDailyRecordStatus(record: DailyRecord): DailyRecordStatusInfo
 
 /**
  * Find today's daily record for a specific RDO
+ * Returns records matching the current date
  */
 export function findTodayRecord(records: DailyRecord[]): DailyRecord | undefined {
-  return records.find(record => isToday(parseISO(record.date)));
+  return records.find(record => {
+    // Handle both YYYY-MM-DD and ISO date formats
+    const recordDate = record.date.split('T')[0];
+    const today = new Date().toISOString().split('T')[0];
+    return recordDate === today;
+  });
+}
+
+/**
+ * Filter records to show only today's logs by default
+ * Used in the Daily Log list display
+ */
+export function filterTodayRecords(records: DailyRecord[]): DailyRecord[] {
+  const today = new Date().toISOString().split('T')[0];
+  return records.filter(record => {
+    const recordDate = record.date.split('T')[0];
+    return recordDate === today;
+  });
+}
+
+/**
+ * Validate that a date is not null or empty
+ */
+export function isValidDate(date: string | null | undefined): boolean {
+  if (!date || date.trim() === '') return false;
+  const parsed = new Date(date);
+  return !isNaN(parsed.getTime());
 }
 
 /**
