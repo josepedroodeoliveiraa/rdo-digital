@@ -8,7 +8,6 @@ import RDOList from "./pages/RDOList";
 import RDODetail from "./pages/RDODetail";
 import DailyRecordNew from "./pages/DailyRecordNew";
 import DailyRecordDetail from "./pages/DailyRecordDetail";
-import DailyRecordToday from "./pages/DailyRecordToday";
 import Alerts from "./pages/Alerts";
 import Requests from "./pages/Requests";
 import RequestNew from "./pages/RequestNew";
@@ -30,7 +29,6 @@ const App = () => (
           <Route path="/rdos" element={<RDOList />} />
           <Route path="/rdos/:id" element={<RDODetail />} />
           <Route path="/rdos/:id/daily-record/new" element={<DailyRecordNew />} />
-          <Route path="/rdos/:id/daily-record/today" element={<DailyRecordToday />} />
           <Route path="/rdos/:id/daily-record/:recordId" element={<DailyRecordDetail />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/requests" element={<Requests />} />
