@@ -25,6 +25,27 @@ export type RequestStatus =
 
 export type RDOValidationStatus = 'approved' | 'approved_with_remarks' | 'rejected';
 
+// Scaffold validation status at project level
+export type ScaffoldValidationStatus = 
+  | 'pending'           // No validation yet
+  | 'visual_approved'   // Approved via visual validation in daily log
+  | 'onsite_approved'   // Approved by supervisor during site visit
+  | 'rejected';         // Rejected (visual or onsite)
+
+export interface ScaffoldValidation {
+  status: ScaffoldValidationStatus;
+  lastValidationDate?: string;
+  lastValidatedBy?: string;         // Supervisor ID
+  lastValidatedByName?: string;     // Supervisor name for display
+  visualApprovalDate?: string;
+  visualApprovedBy?: string;
+  onsiteValidationDate?: string;
+  onsiteValidatedBy?: string;
+  onsiteValidatedByName?: string;
+  rejectionReason?: string;
+  overriddenByOnsite?: boolean;     // True if onsite validation overrode visual
+}
+
 export interface User {
   id: string;
   name: string;
@@ -58,6 +79,7 @@ export interface RDO {
   validationComment?: string;
   validatedAt?: string;
   validatedBy?: string;
+  scaffoldValidation?: ScaffoldValidation;
   dailyRecords: DailyRecord[];
   siteVisits: SiteVisit[];
   requests: Request[];

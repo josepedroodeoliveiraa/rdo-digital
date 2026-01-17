@@ -1,4 +1,4 @@
-import { MapPin, Calendar, Users, ChevronRight, AlertTriangle, Clock, Shield, Camera } from 'lucide-react';
+import { MapPin, Calendar, Users, ChevronRight, AlertTriangle, Clock, Shield, Camera, Construction, CheckCircle, Eye, X } from 'lucide-react';
 import { RDO } from '@/types';
 import { pipelineLabels, pipelineColors, mockAlerts } from '@/data/mockData';
 import { cn } from '@/lib/utils';
@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { analyzeRDORisks, getHighestSeverity, RiskType } from '@/lib/riskAnalysis';
+import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 
 interface RDOCardProps {
   rdo: RDO;
@@ -21,12 +22,20 @@ const riskIcons: Partial<Record<RiskType, typeof Clock>> = {
   deadline_d7: AlertTriangle,
 };
 
+const scaffoldIcons = {
+  clock: Clock,
+  eye: Eye,
+  check: CheckCircle,
+  x: X,
+};
+
 export function RDOCard({ rdo }: RDOCardProps) {
   const alerts = mockAlerts.filter(a => a.rdoId === rdo.id && !a.acknowledged);
   const risks = analyzeRDORisks(rdo);
   const highestSeverity = getHighestSeverity(risks);
   const hasRisks = risks.length > 0;
   const workTypeLabel = rdo.workType === 'own_team' ? 'Equipe Própria' : 'Terceirizada';
+  const scaffoldStatus = getScaffoldStatusDisplay(rdo);
 
   return (
     <Link
@@ -98,6 +107,31 @@ export function RDOCard({ rdo }: RDOCardProps) {
           </div>
         )}
         
+        {/* Scaffold Validation Status */}
+        {scaffoldStatus && (
+          <div className={cn(
+            "flex items-center gap-2 px-2 py-1.5 rounded-md border mb-2",
+            scaffoldStatus.color === 'pending' && "bg-muted/50 border-muted text-muted-foreground",
+            scaffoldStatus.color === 'warning' && "bg-warning/10 border-warning/30 text-warning",
+            scaffoldStatus.color === 'success' && "bg-success/10 border-success/30 text-success",
+            scaffoldStatus.color === 'error' && "bg-destructive/10 border-destructive/30 text-destructive"
+          )}>
+            <Construction className="w-3.5 h-3.5 shrink-0" />
+            {(() => {
+              const Icon = scaffoldIcons[scaffoldStatus.icon];
+              return <Icon className="w-3 h-3 shrink-0" />;
+            })()}
+            <div className="flex-1 min-w-0">
+              <span className="text-xs font-medium">{scaffoldStatus.label}</span>
+              {scaffoldStatus.responsibleName && scaffoldStatus.lastDate && (
+                <span className="text-[10px] opacity-75 ml-1">
+                  • {format(new Date(scaffoldStatus.lastDate), "dd/MM", { locale: ptBR })} por {scaffoldStatus.responsibleName.split(' ')[0]}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
           <span className="flex items-center gap-1">
             <MapPin className="w-3.5 h-3.5" />
