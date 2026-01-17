@@ -426,8 +426,7 @@ export default function DailyRecordNew() {
                           Status atual do andaime: <strong className={cn(
                             scaffoldStatus.status === 'pending' && "text-warning",
                             scaffoldStatus.status === 'rejected' && "text-destructive",
-                            scaffoldStatus.status === 'visual_approved' && "text-info",
-                            scaffoldStatus.status === 'onsite_approved' && "text-success"
+                            scaffoldStatus.status === 'approved' && "text-success"
                           )}>{scaffoldStatus.label}</strong>
                         </p>
                       </div>
