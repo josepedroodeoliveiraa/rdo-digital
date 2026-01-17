@@ -1,0 +1,377 @@
+import { useParams, Link } from 'react-router-dom';
+import { 
+  ArrowLeft, MapPin, Clock, CheckCircle, AlertTriangle, Ban,
+  Camera, Shield, Package, Plus, ChevronRight, Users, FileText, Wrench
+} from 'lucide-react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { mockRDOs } from '@/data/mockData';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import { getDailyRecordStatus, getStatusStyles } from '@/lib/dailyRecordStatus';
+import { Request, RequestStatus } from '@/types';
+
+// Mock requests linked to daily records
+const mockRequests: Request[] = [
+  {
+    id: 'req-1',
+    rdoId: 'rdo-1',
+    dailyRecordId: 'dr-1',
+    type: 'material',
+    description: 'Perfil metálico 50x50mm - 10 metros',
+    quantity: 10,
+    reason: 'missing',
+    urgency: 'high',
+    photos: [],
+    impact: ['deadline'],
+    status: 'analyzing',
+    createdBy: 'user-2',
+    createdAt: '2024-01-15T10:00:00',
+    updatedAt: '2024-01-15T10:00:00',
+    statusHistory: [],
+  },
+  {
+    id: 'req-2',
+    rdoId: 'rdo-1',
+    dailyRecordId: 'dr-1',
+    type: 'tool',
+    description: 'Furadeira de impacto',
+    quantity: 1,
+    reason: 'damaged',
+    urgency: 'critical',
+    photos: [],
+    impact: ['deadline', 'cost'],
+    status: 'approved',
+    createdBy: 'user-2',
+    createdAt: '2024-01-15T14:00:00',
+    updatedAt: '2024-01-16T09:00:00',
+    statusHistory: [],
+  },
+];
+
+const statusConfig: Record<RequestStatus, { label: string; className: string; icon: typeof Clock }> = {
+  created: { label: 'Criada', className: 'bg-secondary text-secondary-foreground', icon: Clock },
+  analyzing: { label: 'Em Análise', className: 'bg-info/10 text-info', icon: Clock },
+  approved: { label: 'Aprovada', className: 'bg-success/10 text-success', icon: CheckCircle },
+  rejected: { label: 'Rejeitada', className: 'bg-destructive/10 text-destructive', icon: Ban },
+  in_progress: { label: 'Em Atendimento', className: 'bg-accent/10 text-accent', icon: Clock },
+  completed: { label: 'Atendida', className: 'bg-success/10 text-success', icon: CheckCircle },
+  cancelled: { label: 'Cancelada', className: 'bg-muted text-muted-foreground', icon: Ban },
+};
+
+const urgencyLabels: Record<string, { label: string; className: string }> = {
+  low: { label: 'Baixa', className: 'bg-secondary text-secondary-foreground' },
+  medium: { label: 'Média', className: 'bg-info/10 text-info' },
+  high: { label: 'Alta', className: 'bg-warning/10 text-warning' },
+  critical: { label: 'Crítica', className: 'bg-destructive/10 text-destructive' },
+};
+
+export default function DailyRecordDetail() {
+  const { id: rdoId, recordId } = useParams();
+  const rdo = mockRDOs.find(r => r.id === rdoId);
+  const record = rdo?.dailyRecords.find(dr => dr.id === recordId);
+
+  if (!rdo || !record) {
+    return (
+      <AppLayout title="Registro não encontrado">
+        <div className="flex items-center justify-center h-64">
+          <p className="text-muted-foreground">Registro diário não encontrado</p>
+        </div>
+      </AppLayout>
+    );
+  }
+
+  const statusInfo = getDailyRecordStatus(record);
+  const styles = getStatusStyles(statusInfo.status);
+  
+  // Get linked requests for this daily record
+  const linkedRequests = mockRequests.filter(req => req.dailyRecordId === record.id);
+  
+  // Compliance checks
+  const hasCheckIn = !!record.checkIn;
+  const hasEpiPhotos = record.epiPhotos.length > 0;
+  const hasServicePhotos = record.servicePhotos.length > 0;
+
+  return (
+    <AppLayout title="Registro Diário">
+      <div className="animate-fade-in">
+        {/* Header with RDO context */}
+        <div className="px-4 py-3 bg-accent/10 border-b border-accent/20">
+          <Link to={`/rdos/${rdo.id}`} className="flex items-center gap-2 text-accent text-sm mb-1">
+            <ArrowLeft className="w-4 h-4" />
+            Voltar ao RDO
+          </Link>
+          <p className="font-bold text-foreground">{rdo.client}</p>
+          <p className="text-sm text-muted-foreground">
+            {rdo.location.city}/{rdo.location.state}
+          </p>
+        </div>
+
+        {/* Status Banner */}
+        <div className={cn(
+          "px-4 py-3 border-b",
+          styles.bgColor
+        )}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className={cn(
+                "w-10 h-10 rounded-full flex items-center justify-center",
+                styles.bgColor, styles.textColor
+              )}>
+                {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
+                {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
+                {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
+              </div>
+              <div>
+                <p className="font-semibold text-foreground capitalize">
+                  {format(new Date(record.date), "EEEE, dd 'de' MMMM", { locale: ptBR })}
+                </p>
+                <Badge 
+                  variant="outline" 
+                  className={cn("text-xs", styles.textColor, styles.borderColor)}
+                >
+                  {styles.label}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-4 space-y-4">
+          {/* Compliance Indicators */}
+          <div className="touch-card">
+            <h4 className="section-title mb-3">Itens Obrigatórios</h4>
+            <div className="space-y-3">
+              {/* Check-in */}
+              <div className={cn(
+                "flex items-center justify-between p-3 rounded-lg border",
+                hasCheckIn ? "bg-success/5 border-success/20" : "bg-destructive/5 border-destructive/20"
+              )}>
+                <div className="flex items-center gap-3">
+                  <div className={cn(
+                    "w-8 h-8 rounded-full flex items-center justify-center",
+                    hasCheckIn ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
+                  )}>
+                    {hasCheckIn ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">Check-in</p>
+                    <p className="text-sm text-muted-foreground">
+                      {hasCheckIn ? `Realizado às ${record.checkIn?.time}` : 'Pendente'}
+                    </p>
+                  </div>
+                </div>
+                {hasCheckIn && <MapPin className="w-5 h-5 text-success" />}
+              </div>
+
+              {/* EPI Photos */}
+              <div className={cn(
+                "flex items-center justify-between p-3 rounded-lg border",
+                hasEpiPhotos ? "bg-success/5 border-success/20" : "bg-destructive/5 border-destructive/20"
+              )}>
+                <div className="flex items-center gap-3">
+                  <div className={cn(
+                    "w-8 h-8 rounded-full flex items-center justify-center",
+                    hasEpiPhotos ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
+                  )}>
+                    {hasEpiPhotos ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">Fotos de EPI</p>
+                    <p className="text-sm text-muted-foreground">
+                      {hasEpiPhotos ? `${record.epiPhotos.length} foto(s)` : 'Nenhuma foto'}
+                    </p>
+                  </div>
+                </div>
+                <Link to={`/rdos/${rdo.id}/records/${record.id}/photos/epi`}>
+                  <Button variant={hasEpiPhotos ? "ghost" : "outline"} size="sm">
+                    <Camera className="w-4 h-4 mr-1" />
+                    {hasEpiPhotos ? 'Ver' : 'Enviar'}
+                  </Button>
+                </Link>
+              </div>
+
+              {/* Service Photos */}
+              <div className={cn(
+                "flex items-center justify-between p-3 rounded-lg border",
+                hasServicePhotos ? "bg-success/5 border-success/20" : "bg-destructive/5 border-destructive/20"
+              )}>
+                <div className="flex items-center gap-3">
+                  <div className={cn(
+                    "w-8 h-8 rounded-full flex items-center justify-center",
+                    hasServicePhotos ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"
+                  )}>
+                    {hasServicePhotos ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground">Fotos do Serviço</p>
+                    <p className="text-sm text-muted-foreground">
+                      {hasServicePhotos ? `${record.servicePhotos.length} foto(s)` : 'Nenhuma foto'}
+                    </p>
+                  </div>
+                </div>
+                <Link to={`/rdos/${rdo.id}/records/${record.id}/photos/service`}>
+                  <Button variant={hasServicePhotos ? "ghost" : "outline"} size="sm">
+                    <Camera className="w-4 h-4 mr-1" />
+                    {hasServicePhotos ? 'Ver' : 'Enviar'}
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          {/* Blocked Warning */}
+          {statusInfo.status === 'blocked' && (
+            <div className="p-4 rounded-lg bg-destructive/10 border border-destructive/20">
+              <div className="flex items-start gap-3">
+                <Ban className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-destructive">Registro Bloqueado</p>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    Este registro não pode ser finalizado até que todos os itens obrigatórios sejam preenchidos:
+                  </p>
+                  <ul className="mt-2 space-y-1 text-sm text-destructive">
+                    {statusInfo.missingItems.map((item, idx) => (
+                      <li key={idx}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Team Present */}
+          {record.teamPresent.length > 0 && (
+            <div className="touch-card">
+              <div className="flex items-center gap-2 mb-3">
+                <Users className="w-5 h-5 text-accent" />
+                <h4 className="section-title">Equipe Presente</h4>
+              </div>
+              <div className="space-y-2">
+                {record.teamPresent.filter(m => m.present).map((member) => (
+                  <div key={member.id} className="flex items-center gap-2 text-sm">
+                    <CheckCircle className="w-4 h-4 text-success" />
+                    <span className="font-medium">{member.name}</span>
+                    <span className="text-muted-foreground">- {member.role}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Services Description */}
+          {record.servicesDescription && (
+            <div className="touch-card">
+              <div className="flex items-center gap-2 mb-3">
+                <FileText className="w-5 h-5 text-accent" />
+                <h4 className="section-title">Serviços Executados</h4>
+              </div>
+              <p className="text-foreground">{record.servicesDescription}</p>
+            </div>
+          )}
+
+          {/* Linked Requests Section */}
+          <div className="touch-card">
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-2">
+                <Package className="w-5 h-5 text-accent" />
+                <h4 className="section-title">Requisições</h4>
+              </div>
+              <Link to={`/requests/new?rdoId=${rdo.id}&dailyRecordId=${record.id}`}>
+                <Button variant="accent" size="sm">
+                  <Plus className="w-4 h-4 mr-1" />
+                  Nova Requisição
+                </Button>
+              </Link>
+            </div>
+
+            {linkedRequests.length === 0 ? (
+              <div className="text-center py-6 border border-dashed border-border rounded-lg">
+                <Package className="w-10 h-10 mx-auto mb-2 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Nenhuma requisição neste registro
+                </p>
+                <Link to={`/requests/new?rdoId=${rdo.id}&dailyRecordId=${record.id}`}>
+                  <Button variant="outline" size="sm" className="mt-3">
+                    <Plus className="w-4 h-4 mr-1" />
+                    Criar Requisição
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {linkedRequests.map((request) => {
+                  const status = statusConfig[request.status];
+                  const urgency = urgencyLabels[request.urgency];
+                  const StatusIcon = status.icon;
+
+                  return (
+                    <Link
+                      key={request.id}
+                      to={`/requests/${request.id}`}
+                      className="flex items-start gap-3 p-3 rounded-lg border border-border hover:bg-muted/50 transition-colors"
+                    >
+                      <div className={cn(
+                        "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+                        request.type === 'material' ? "bg-info/10 text-info" : "bg-accent/10 text-accent"
+                      )}>
+                        {request.type === 'material' ? (
+                          <Package className="w-4 h-4" />
+                        ) : (
+                          <Wrench className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className={cn("status-badge text-xs", status.className)}>
+                            <StatusIcon className="w-3 h-3 mr-1" />
+                            {status.label}
+                          </span>
+                          <span className={cn("status-badge text-xs", urgency.className)}>
+                            {urgency.label}
+                          </span>
+                        </div>
+                        <p className="font-medium text-foreground text-sm truncate">
+                          {request.description}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Qtd: {request.quantity}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Observations */}
+          {record.observations && (
+            <div className="touch-card">
+              <h4 className="section-title mb-2">Observações</h4>
+              <p className="text-foreground">{record.observations}</p>
+            </div>
+          )}
+
+          {/* Signature */}
+          {record.signature && (
+            <div className="touch-card bg-success/5 border-success/20">
+              <div className="flex items-center gap-2 text-success">
+                <CheckCircle className="w-5 h-5" />
+                <span className="font-semibold">Assinado por {record.signature}</span>
+              </div>
+              {record.signedAt && (
+                <p className="text-sm text-muted-foreground mt-1">
+                  {format(new Date(record.signedAt), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </AppLayout>
+  );
+}

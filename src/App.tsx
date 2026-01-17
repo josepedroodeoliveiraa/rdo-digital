@@ -7,8 +7,10 @@ import Dashboard from "./pages/Dashboard";
 import RDOList from "./pages/RDOList";
 import RDODetail from "./pages/RDODetail";
 import DailyRecordNew from "./pages/DailyRecordNew";
+import DailyRecordDetail from "./pages/DailyRecordDetail";
 import Alerts from "./pages/Alerts";
 import Requests from "./pages/Requests";
+import RequestNew from "./pages/RequestNew";
 import CheckIn from "./pages/CheckIn";
 import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
@@ -26,8 +28,10 @@ const App = () => (
           <Route path="/rdos" element={<RDOList />} />
           <Route path="/rdos/:id" element={<RDODetail />} />
           <Route path="/rdos/:id/daily-record/new" element={<DailyRecordNew />} />
+          <Route path="/rdos/:id/records/:recordId" element={<DailyRecordDetail />} />
           <Route path="/alerts" element={<Alerts />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/requests/new" element={<RequestNew />} />
           <Route path="/checkin" element={<CheckIn />} />
           <Route path="/profile" element={<Profile />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
