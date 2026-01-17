@@ -1,12 +1,12 @@
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { mockRDOs, pipelineLabels, pipelineColors, mockAlerts } from '@/data/mockData';
+import { mockRDOs, pipelineLabels, pipelineColors, mockAlerts, currentUser } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -15,6 +15,7 @@ import {
   findTodayRecord, 
   getStatusStyles 
 } from '@/lib/dailyRecordStatus';
+import { canCreateDailyLog, getWorkTypeLabel } from '@/lib/permissions';
 
 export default function RDODetail() {
   const { id } = useParams();
@@ -31,7 +32,8 @@ export default function RDODetail() {
     );
   }
 
-  const workTypeLabel = rdo.workType === 'own_team' ? 'Equipe Própria' : 'Terceirizada';
+  const workTypeLabel = getWorkTypeLabel(rdo.workType);
+  const createPermission = canCreateDailyLog(currentUser, rdo);
 
   return (
     <AppLayout title={rdo.client}>
@@ -126,6 +128,17 @@ export default function RDODetail() {
                     </Link>
                   );
                 }
+                
+                // Check permissions for creating
+                if (!createPermission.allowed) {
+                  return (
+                    <Button variant="outline" size="sm" disabled className="opacity-50">
+                      <Lock className="w-4 h-4 mr-1" />
+                      Registro Restrito
+                    </Button>
+                  );
+                }
+                
                 // No record for today - allow creation
                 return (
                   <Link to={`/rdos/${rdo.id}/daily-record/new`}>
@@ -138,11 +151,26 @@ export default function RDODetail() {
               })()}
             </div>
 
+            {/* Permission Warning for Supervisors on own_team projects */}
+            {!createPermission.allowed && currentUser.role === 'supervisor' && (
+              <div className="mb-3 p-3 rounded-lg bg-muted/50 border border-border">
+                <div className="flex items-start gap-2 text-sm">
+                  <Lock className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground">Visualização apenas</p>
+                    <p className="text-muted-foreground text-xs mt-0.5">
+                      {createPermission.reason}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {rdo.dailyRecords.length === 0 ? (
               <div className="touch-card text-center py-8">
                 <Clock className="w-12 h-12 mx-auto mb-3 text-muted-foreground" />
                 <p className="text-muted-foreground">Nenhum registro diário ainda</p>
-                {(rdo.status === 'execution' || rdo.status === 'pending') && (
+                {createPermission.allowed && (
                   <Link to={`/rdos/${rdo.id}/daily-record/new`}>
                     <Button variant="accent" className="mt-4">
                       <Plus className="w-4 h-4 mr-2" />

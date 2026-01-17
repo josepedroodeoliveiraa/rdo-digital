@@ -1,10 +1,11 @@
 import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, MapPin, Clock, Calendar } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, MapPin, Clock, Lock, Users } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
-import { mockRDOs } from '@/data/mockData';
+import { mockRDOs, currentUser } from '@/data/mockData';
 import { format, isToday, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { canCreateDailyLog, getWorkTypeLabel, getRoleLabel } from '@/lib/permissions';
 
 export default function DailyRecordNew() {
   const { id } = useParams();
@@ -50,24 +51,48 @@ export default function DailyRecordNew() {
     );
   }
 
-  // Check if project allows daily records
-  const canCreateRecord = rdo.status === 'execution' || rdo.status === 'pending';
+  // Check permissions
+  const permission = canCreateDailyLog(currentUser, rdo);
 
-  if (!canCreateRecord) {
+  // If user doesn't have permission, show restriction message
+  if (!permission.allowed) {
     return (
       <AppLayout title="Registro Diário">
         <div className="animate-fade-in px-4 py-8">
-          <div className="touch-card text-center py-8 border-warning border-2">
-            <AlertTriangle className="w-16 h-16 mx-auto mb-4 text-warning" />
+          <div className="touch-card text-center py-8 border-muted border-2">
+            <Lock className="w-16 h-16 mx-auto mb-4 text-muted-foreground" />
             <h2 className="text-xl font-bold text-foreground mb-2">
-              Obra não permite registros
+              Acesso Restrito
             </h2>
             <p className="text-muted-foreground mb-2">
               <strong>{rdo.client}</strong>
             </p>
-            <p className="text-muted-foreground mb-6">
-              Registros diários só podem ser criados para obras em execução ou com pendências.
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <span className="px-2 py-1 rounded-full bg-accent/10 text-accent text-xs font-medium">
+                {getWorkTypeLabel(rdo.workType)}
+              </span>
+              <span className="px-2 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
+                {getRoleLabel(currentUser.role)}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground mb-6 max-w-sm mx-auto">
+              {permission.reason}
             </p>
+            
+            {currentUser.role === 'supervisor' && rdo.workType === 'own_team' && (
+              <div className="bg-muted/50 rounded-lg p-4 mb-6 text-left">
+                <div className="flex items-start gap-2">
+                  <Users className="w-5 h-5 text-accent shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium text-foreground text-sm">Responsabilidade do Líder</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Para obras com equipe própria, os registros diários são responsabilidade do Líder de Equipe designado.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
             <Link to={`/rdos/${rdo.id}`}>
               <Button variant="outline" className="w-full">
                 <ArrowLeft className="w-4 h-4 mr-2" />
