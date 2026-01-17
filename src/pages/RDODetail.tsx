@@ -369,11 +369,11 @@ export default function RDODetail() {
               return <Link key={record.id} to={`/rdos/${rdo.id}/records/${record.id}`} className={cn("touch-card block border-l-4", styles.borderColor)}>
                       {/* Header Row */}
                       <div className="flex items-start gap-3">
-                        <Check className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-green-500", styles.bgColor, styles.textColor)}>
-                          {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5" />}
-                          {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5" />}
-                          {statusInfo.status === 'blocked' && <Ban className="w-5 h-5" />}
-                        </Check>
+                        <div className={cn("w-10 h-10 rounded-full flex items-center justify-center shrink-0", styles.bgColor)}>
+                          {statusInfo.status === 'complete' && <CheckCircle className="w-5 h-5 text-green-500" />}
+                          {statusInfo.status === 'incomplete' && <Clock className="w-5 h-5 text-muted-foreground" />}
+                          {statusInfo.status === 'blocked' && <Ban className="w-5 h-5 text-destructive" />}
+                        </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <p className="font-semibold text-foreground">
