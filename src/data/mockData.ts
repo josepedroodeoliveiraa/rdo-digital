@@ -38,6 +38,7 @@ export const mockRDOs: RDO[] = [
       {
         id: 'dr-1',
         rdoId: 'rdo-1',
+        status: 'active', // Default status - immediately visible in project list
         date: '2024-01-15',
         checkIn: {
           time: '07:32',

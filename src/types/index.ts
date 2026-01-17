@@ -115,10 +115,14 @@ export interface SiteVisit {
   updatedAt: string;
 }
 
+// Daily Log status - always starts as 'active' when created
+export type DailyRecordStatus = 'active' | 'finalized' | 'archived';
+
 export interface DailyRecord {
   id: string;
   rdoId: string;
   date: string;
+  status: DailyRecordStatus; // Default: 'active' - immediately visible in project
   checkIn?: {
     time: string;
     location: Location;
