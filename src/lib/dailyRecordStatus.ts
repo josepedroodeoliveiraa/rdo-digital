@@ -2,88 +2,65 @@ import { DailyRecord } from '@/types';
 import { isToday, parseISO } from 'date-fns';
 
 // Status hierarchy:
-// - complete: All requirements met, finalized
-// - warning: Non-critical issues (missing check-in)
-// - incomplete: In progress, not finalized
-// - blocked: Critical safety/compliance issues (missing EPI, service photos)
-export type DailyRecordStatus = 'complete' | 'warning' | 'incomplete' | 'blocked';
+// - complete: All mandatory requirements met (EPI photos, service photos, description)
+// - incomplete: In progress, missing mandatory items
+// Note: Missing check-in is informational only, never blocks
+export type DailyRecordStatus = 'complete' | 'incomplete';
 
 export interface DailyRecordStatusInfo {
   status: DailyRecordStatus;
   missingItems: string[];
-  warningItems: string[];  // Non-critical warnings
-  criticalItems: string[]; // Critical/blocking issues
+  infoItems: string[];  // Informational notes (e.g., missing check-in)
 }
 
 /**
  * Analyzes a Daily Record to determine its status.
  * 
- * Severity levels:
- * - WARNING (yellow): Missing check-in - important but not safety-critical
- * - BLOCKED (red): Missing EPI photos, service photos - safety/compliance critical
- * - COMPLETE (green): All requirements met
- * - INCOMPLETE (gray): In progress
+ * Business rules:
+ * - Missing check-in is INFORMATIONAL only - never blocks the record
+ * - Supervisor administrative records never require check-in
+ * - Blocking applies only to mandatory items: EPI photos, service photos, description
  */
 export function getDailyRecordStatus(record: DailyRecord): DailyRecordStatusInfo {
-  const warningItems: string[] = [];
-  const criticalItems: string[] = [];
+  const missingItems: string[] = [];
+  const infoItems: string[] = [];
   
   // Check for conditions
   const hasCheckIn = !!record.checkIn;
   const hasEpiPhotos = record.epiPhotos.length > 0;
   const hasServicePhotos = record.servicePhotos.length > 0;
+  const hasServiceDescription = !!record.servicesDescription && record.servicesDescription.trim().length > 0;
   
-  // Missing check-in is a WARNING (non-critical)
+  // Missing check-in is INFORMATIONAL only - does NOT block
   if (!hasCheckIn) {
-    warningItems.push('Registro diário criado sem check-in. O registro permanece bloqueado até regularização.');
+    infoItems.push('Sem check-in registrado');
   }
   
-  // Missing EPI/Service photos are CRITICAL (safety/compliance)
+  // Mandatory items - these determine completion status
   if (!hasEpiPhotos) {
-    criticalItems.push('Fotos de EPI pendentes');
+    missingItems.push('Fotos de EPI pendentes');
   }
   if (!hasServicePhotos) {
-    criticalItems.push('Fotos do serviço pendentes');
+    missingItems.push('Fotos do serviço pendentes');
+  }
+  if (!hasServiceDescription) {
+    missingItems.push('Descrição do serviço pendente');
   }
   
-  const missingItems = [...warningItems, ...criticalItems];
-  
-  // If critical items exist, status is blocked (red)
-  if (criticalItems.length > 0) {
-    return {
-      status: 'blocked',
-      missingItems,
-      warningItems,
-      criticalItems
-    };
-  }
-  
-  // If only warnings exist, status is warning (yellow)
-  if (warningItems.length > 0) {
-    return {
-      status: 'warning',
-      missingItems,
-      warningItems,
-      criticalItems: []
-    };
-  }
-  
-  // If finalized with all requirements, it's complete
-  if (record.isFinalized) {
+  // Status based on mandatory items only
+  if (missingItems.length === 0) {
     return {
       status: 'complete',
       missingItems: [],
-      warningItems: [],
-      criticalItems: []
+      infoItems
     };
   }
   
-  // Otherwise, it's incomplete (in progress)
+  // Missing mandatory items = incomplete (not blocked)
   return {
     status: 'incomplete',
-    missingItems: [],
-    warningItems: [],
-    criticalItems: []
+    missingItems,
+    infoItems
   };
 }
 
@@ -123,6 +100,7 @@ export function isValidDate(date: string | null | undefined): boolean {
 
 /**
  * Get status styling based on daily record status
+ * Simplified: only complete or incomplete states
  */
 export function getStatusStyles(status: DailyRecordStatus): {
   bgColor: string;
@@ -138,26 +116,13 @@ export function getStatusStyles(status: DailyRecordStatus): {
         borderColor: 'border-success',
         label: 'Completo'
       };
-    case 'warning':
-      return {
-        bgColor: 'bg-warning/10',
-        textColor: 'text-warning',
-        borderColor: 'border-warning',
-        label: 'Atenção'
-      };
     case 'incomplete':
+    default:
       return {
         bgColor: 'bg-muted/50',
         textColor: 'text-muted-foreground',
         borderColor: 'border-muted',
         label: 'Em Andamento'
-      };
-    case 'blocked':
-      return {
-        bgColor: 'bg-destructive/10',
-        textColor: 'text-destructive',
-        borderColor: 'border-destructive',
-        label: 'Bloqueado'
       };
   }
 }
