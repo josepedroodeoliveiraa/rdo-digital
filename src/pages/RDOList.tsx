@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Plus, Search } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -6,17 +6,38 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RDOCard } from '@/components/rdo/RDOCard';
 import { StatusFilter } from '@/components/rdo/StatusFilter';
-import { mockRDOs } from '@/data/mockData';
+import { mockRDOs, currentUser } from '@/data/mockData';
 import { PipelineStatus } from '@/types';
 import { Link } from 'react-router-dom';
+import { hasAnyRisk } from '@/lib/riskAnalysis';
+
+type FilterType = PipelineStatus | 'all' | 'at_risk';
 
 export default function RDOList() {
   const [searchParams] = useSearchParams();
-  const initialStatus = (searchParams.get('status') as PipelineStatus) || 'all';
-  const [statusFilter, setStatusFilter] = useState<PipelineStatus | 'all'>(initialStatus);
+  const initialStatus = searchParams.get('status') as PipelineStatus | null;
+  const initialFilter = searchParams.get('filter');
+  
+  const getInitialFilter = (): FilterType => {
+    if (initialFilter === 'at_risk') return 'at_risk';
+    if (initialStatus) return initialStatus;
+    return 'all';
+  };
+
+  const [statusFilter, setStatusFilter] = useState<FilterType>(getInitialFilter());
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Update filter when URL params change
+  useEffect(() => {
+    setStatusFilter(getInitialFilter());
+  }, [searchParams]);
+
   const filteredRDOs = mockRDOs.filter((rdo) => {
+    // Handle at_risk filter
+    if (statusFilter === 'at_risk') {
+      return hasAnyRisk(rdo);
+    }
+    
     const matchesStatus = statusFilter === 'all' || rdo.status === statusFilter;
     const matchesSearch = 
       rdo.client.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -24,6 +45,8 @@ export default function RDOList() {
       rdo.orderId.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
   });
+
+  const isLeader = currentUser.role === 'leader';
 
   return (
     <AppLayout title="Obras (RDOs)">
@@ -54,14 +77,17 @@ export default function RDOList() {
           )}
         </div>
 
-        <Link
-          to="/rdos/new"
-          className="fixed bottom-24 right-4 z-40"
-        >
-          <Button variant="accent" size="lg" className="rounded-full shadow-lg w-14 h-14 p-0">
-            <Plus className="w-6 h-6" />
-          </Button>
-        </Link>
+        {/* Only show FAB for leaders */}
+        {isLeader && (
+          <Link
+            to="/rdos/new"
+            className="fixed bottom-24 right-4 z-40"
+          >
+            <Button variant="accent" size="lg" className="rounded-full shadow-lg w-14 h-14 p-0">
+              <Plus className="w-6 h-6" />
+            </Button>
+          </Link>
+        )}
       </div>
     </AppLayout>
   );

@@ -1,18 +1,31 @@
-import { MapPin, Calendar, Users, ChevronRight, AlertTriangle } from 'lucide-react';
+import { MapPin, Calendar, Users, ChevronRight, AlertTriangle, Clock, Shield, Camera } from 'lucide-react';
 import { RDO } from '@/types';
 import { pipelineLabels, pipelineColors, mockAlerts } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { analyzeRDORisks, getHighestSeverity, RiskType } from '@/lib/riskAnalysis';
 
 interface RDOCardProps {
   rdo: RDO;
 }
 
+const riskIcons: Partial<Record<RiskType, typeof Clock>> = {
+  no_daily_record_today: Clock,
+  no_epi_photos: Shield,
+  no_service_photos: Camera,
+  deadline_overdue: AlertTriangle,
+  deadline_d1: AlertTriangle,
+  deadline_d3: AlertTriangle,
+  deadline_d7: AlertTriangle,
+};
+
 export function RDOCard({ rdo }: RDOCardProps) {
   const alerts = mockAlerts.filter(a => a.rdoId === rdo.id && !a.acknowledged);
-  const hasAlerts = alerts.length > 0;
+  const risks = analyzeRDORisks(rdo);
+  const highestSeverity = getHighestSeverity(risks);
+  const hasRisks = risks.length > 0;
   const workTypeLabel = rdo.workType === 'own_team' ? 'Equipe Própria' : 'Terceirizada';
 
   return (
@@ -20,12 +33,22 @@ export function RDOCard({ rdo }: RDOCardProps) {
       to={`/rdos/${rdo.id}`}
       className={cn(
         "touch-card flex items-start gap-3 relative",
-        hasAlerts && "border-l-4 border-l-warning"
+        hasRisks && highestSeverity === 'critical' && "border-l-4 border-l-destructive",
+        hasRisks && highestSeverity === 'error' && "border-l-4 border-l-destructive/80",
+        hasRisks && highestSeverity === 'warning' && "border-l-4 border-l-warning",
+        !hasRisks && alerts.length > 0 && "border-l-4 border-l-muted"
       )}
     >
-      {hasAlerts && (
-        <div className="absolute top-3 right-3">
-          <AlertTriangle className="w-5 h-5 text-warning alert-pulse" />
+      {/* Risk indicator in corner */}
+      {hasRisks && (
+        <div className={cn(
+          "absolute top-2 right-2 flex items-center gap-1",
+          highestSeverity === 'critical' && "text-destructive",
+          highestSeverity === 'error' && "text-destructive/90",
+          highestSeverity === 'warning' && "text-warning"
+        )}>
+          <AlertTriangle className="w-4 h-4 alert-pulse" />
+          <span className="text-xs font-semibold">{risks.length}</span>
         </div>
       )}
       
@@ -46,6 +69,34 @@ export function RDOCard({ rdo }: RDOCardProps) {
         
         <h3 className="font-semibold text-foreground mb-1">{rdo.client}</h3>
         <p className="text-sm text-muted-foreground mb-2 line-clamp-1">{rdo.contractObject}</p>
+        
+        {/* Risk badges */}
+        {hasRisks && (
+          <div className="flex flex-wrap gap-1.5 mb-2">
+            {risks.slice(0, 3).map((risk) => {
+              const Icon = riskIcons[risk.type] || AlertTriangle;
+              return (
+                <span 
+                  key={risk.type}
+                  className={cn(
+                    "inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium",
+                    risk.severity === 'critical' && "bg-destructive/10 text-destructive",
+                    risk.severity === 'error' && "bg-destructive/10 text-destructive/90",
+                    risk.severity === 'warning' && "bg-warning/10 text-warning"
+                  )}
+                >
+                  <Icon className="w-3 h-3" />
+                  {risk.label}
+                </span>
+              );
+            })}
+            {risks.length > 3 && (
+              <span className="text-[10px] text-muted-foreground px-2 py-0.5">
+                +{risks.length - 3}
+              </span>
+            )}
+          </div>
+        )}
         
         <div className="flex items-center gap-4 text-xs text-muted-foreground flex-wrap">
           <span className="flex items-center gap-1">
