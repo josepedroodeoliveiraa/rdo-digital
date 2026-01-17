@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   MapPin, Calendar, FileText, Package, Camera, 
-  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield, Eye, User
+  ChevronRight, Plus, Clock, CheckCircle, AlertTriangle, Ban, Lock, FileCheck, Shield, Eye, User, Construction, X
 } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import {
 import { canCreateDailyLog, canValidateProject, getWorkTypeLabel } from '@/lib/permissions';
 import { ProjectValidationModal } from '@/components/rdo/ProjectValidationModal';
 import { RDOValidationStatus } from '@/types';
+import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 
 export default function RDODetail() {
   const { id } = useParams();
@@ -40,6 +41,7 @@ export default function RDODetail() {
   const workTypeLabel = getWorkTypeLabel(rdo.workType);
   const createPermission = canCreateDailyLog(currentUser, rdo);
   const validatePermission = canValidateProject(currentUser, rdo);
+  const scaffoldStatus = getScaffoldStatusDisplay(rdo);
   
   // Check if project is already validated (locked)
   const isProjectLocked = !!rdo.validationStatus;
@@ -111,6 +113,88 @@ export default function RDODetail() {
             <h4 className="section-title mb-2">Objeto Contratual</h4>
             <p className="text-foreground">{rdo.contractObject}</p>
           </div>
+
+          {/* Scaffold Validation Status Card */}
+          {scaffoldStatus && (
+            <div className={cn(
+              "touch-card border-l-4",
+              scaffoldStatus.color === 'pending' && "border-l-muted-foreground bg-muted/30",
+              scaffoldStatus.color === 'warning' && "border-l-warning bg-warning/5",
+              scaffoldStatus.color === 'success' && "border-l-success bg-success/5",
+              scaffoldStatus.color === 'error' && "border-l-destructive bg-destructive/5"
+            )}>
+              <div className="flex items-start gap-3">
+                <div className={cn(
+                  "w-10 h-10 rounded-full flex items-center justify-center shrink-0",
+                  scaffoldStatus.color === 'pending' && "bg-muted text-muted-foreground",
+                  scaffoldStatus.color === 'warning' && "bg-warning/10 text-warning",
+                  scaffoldStatus.color === 'success' && "bg-success/10 text-success",
+                  scaffoldStatus.color === 'error' && "bg-destructive/10 text-destructive"
+                )}>
+                  <Construction className="w-5 h-5" />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-1">
+                    <h4 className="font-semibold text-foreground">Validação de Andaime</h4>
+                    <Badge 
+                      variant={scaffoldStatus.color === 'error' ? 'destructive' : scaffoldStatus.color === 'success' ? 'default' : 'secondary'}
+                      className={cn(
+                        "text-xs",
+                        scaffoldStatus.color === 'warning' && "bg-warning/20 text-warning border-warning/30"
+                      )}
+                    >
+                      {scaffoldStatus.icon === 'clock' && <Clock className="w-3 h-3 mr-1" />}
+                      {scaffoldStatus.icon === 'eye' && <Eye className="w-3 h-3 mr-1" />}
+                      {scaffoldStatus.icon === 'check' && <CheckCircle className="w-3 h-3 mr-1" />}
+                      {scaffoldStatus.icon === 'x' && <X className="w-3 h-3 mr-1" />}
+                      {scaffoldStatus.label}
+                    </Badge>
+                  </div>
+                  
+                  {scaffoldStatus.lastDate && (
+                    <p className="text-sm text-muted-foreground">
+                      Última validação: {format(new Date(scaffoldStatus.lastDate), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+                    </p>
+                  )}
+                  
+                  {scaffoldStatus.responsibleName && (
+                    <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
+                      <User className="w-3.5 h-3.5" />
+                      Responsável: {scaffoldStatus.responsibleName}
+                    </p>
+                  )}
+                  
+                  {/* Warning for rejected or pending */}
+                  {scaffoldStatus.status === 'rejected' && (
+                    <div className="mt-2 p-2 rounded bg-destructive/10 border border-destructive/20">
+                      <p className="text-xs text-destructive font-medium flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Registros diários bloqueados até nova aprovação
+                      </p>
+                    </div>
+                  )}
+                  
+                  {scaffoldStatus.status === 'pending' && (
+                    <div className="mt-2 p-2 rounded bg-muted border border-border">
+                      <p className="text-xs text-muted-foreground font-medium flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" />
+                        Aguardando validação do Supervisor
+                      </p>
+                    </div>
+                  )}
+                  
+                  {scaffoldStatus.status === 'visual_approved' && (
+                    <div className="mt-2 p-2 rounded bg-warning/10 border border-warning/20">
+                      <p className="text-xs text-warning font-medium flex items-center gap-1">
+                        <Eye className="w-3.5 h-3.5" />
+                        Aprovação visual - sujeita a validação presencial
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Quick Stats */}
           <div className="grid grid-cols-3 gap-3">

@@ -1,4 +1,4 @@
-import { RDO, User, Alert, PipelineStatus } from '@/types';
+import { RDO, User, Alert, PipelineStatus, ScaffoldValidation } from '@/types';
 
 export const currentUser: User = {
   id: 'user-1',
@@ -108,6 +108,17 @@ export const mockRDOs: RDO[] = [
       },
     ],
     requests: [],
+    scaffoldValidation: {
+      status: 'onsite_approved',
+      lastValidationDate: '2024-01-16T10:30:00',
+      lastValidatedBy: 'user-1',
+      lastValidatedByName: 'Carlos Silva',
+      visualApprovalDate: '2024-01-15T08:00:00',
+      visualApprovedBy: 'Roberto Almeida',
+      onsiteValidationDate: '2024-01-16T10:30:00',
+      onsiteValidatedBy: 'user-1',
+      onsiteValidatedByName: 'Carlos Silva',
+    },
     createdAt: '2024-01-10T10:00:00',
     updatedAt: '2024-01-15T17:50:00',
   },
@@ -133,6 +144,12 @@ export const mockRDOs: RDO[] = [
     dailyRecords: [],
     siteVisits: [],
     requests: [],
+    scaffoldValidation: {
+      status: 'pending',
+      lastValidationDate: undefined,
+      lastValidatedBy: undefined,
+      lastValidatedByName: undefined,
+    },
     createdAt: '2024-01-12T14:00:00',
     updatedAt: '2024-01-12T14:00:00',
   },
@@ -158,6 +175,14 @@ export const mockRDOs: RDO[] = [
     dailyRecords: [],
     siteVisits: [],
     requests: [],
+    scaffoldValidation: {
+      status: 'visual_approved',
+      lastValidationDate: '2024-01-20T07:45:00',
+      lastValidatedBy: 'user-2',
+      lastValidatedByName: 'Roberto Almeida',
+      visualApprovalDate: '2024-01-20T07:45:00',
+      visualApprovedBy: 'Roberto Almeida',
+    },
     createdAt: '2024-01-08T09:00:00',
     updatedAt: '2024-01-08T09:00:00',
   },
@@ -183,6 +208,14 @@ export const mockRDOs: RDO[] = [
     dailyRecords: [],
     siteVisits: [],
     requests: [],
+    scaffoldValidation: {
+      status: 'rejected',
+      lastValidationDate: '2024-01-24T14:20:00',
+      lastValidatedBy: 'user-1',
+      lastValidatedByName: 'Carlos Silva',
+      rejectionReason: 'Guarda-corpo não instalado corretamente',
+      overriddenByOnsite: true,
+    },
     createdAt: '2024-01-05T11:00:00',
     updatedAt: '2024-01-05T11:00:00',
   },
