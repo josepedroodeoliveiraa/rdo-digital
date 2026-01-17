@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
-import { ArrowLeft, AlertTriangle, MapPin, Clock, Lock, Users } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Clock, Lock, Users, HardHat, FileText, PenLine, Camera } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { mockRDOs, currentUser } from '@/data/mockData';
@@ -131,45 +131,54 @@ export default function DailyRecordNew() {
             </div>
           </div>
 
-          {/* Check-in Required First */}
+          {/* Daily Log Focus Areas */}
           <div className="touch-card border-accent border-2">
-            <h3 className="font-semibold text-foreground mb-3">1. Check-in Obrigatório</h3>
+            <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+              <FileText className="w-5 h-5 text-accent" />
+              Estrutura do Registro Diário
+            </h3>
             <p className="text-sm text-muted-foreground mb-4">
-              Antes de criar o registro diário, é necessário realizar o check-in no local da obra.
+              O registro diário foca na documentação da execução, segurança e serviços realizados.
             </p>
-            <Link to={`/checkin?rdoId=${rdo.id}`}>
-              <Button variant="accent" className="w-full">
-                <MapPin className="w-4 h-4 mr-2" />
-                Realizar Check-in
-              </Button>
-            </Link>
-          </div>
+            
+            <div className="space-y-3">
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-warning/10 border border-warning/20">
+                <HardHat className="w-5 h-5 text-warning shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground text-sm">Evidência de Segurança (EPI)</p>
+                  <p className="text-xs text-muted-foreground">Fotos obrigatórias da equipe com EPI</p>
+                </div>
+              </div>
+              
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-info/10 border border-info/20">
+                <Camera className="w-5 h-5 text-info shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground text-sm">Fotos do Serviço</p>
+                  <p className="text-xs text-muted-foreground">Documentação visual da execução</p>
+                </div>
+              </div>
+              
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                <FileText className="w-5 h-5 text-muted-foreground shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground text-sm">Descrição dos Serviços</p>
+                  <p className="text-xs text-muted-foreground">Detalhamento das atividades executadas</p>
+                </div>
+              </div>
+              
+              <div className="flex items-start gap-3 p-3 rounded-lg bg-primary/10 border border-primary/20">
+                <PenLine className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-medium text-foreground text-sm">Assinatura Digital</p>
+                  <p className="text-xs text-muted-foreground">Assinatura obrigatória do responsável</p>
+                </div>
+              </div>
+            </div>
 
-          {/* Info about required items */}
-          <div className="touch-card bg-muted/30">
-            <h4 className="font-semibold text-foreground mb-2">Itens Obrigatórios</h4>
-            <ul className="space-y-2 text-sm text-muted-foreground">
-              <li className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Check-in com GPS e foto
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Fotos de EPI da equipe
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Fotos do serviço executado
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Descrição dos serviços
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-accent" />
-                Assinatura digital
-              </li>
-            </ul>
+            <Button variant="accent" className="w-full mt-4">
+              <FileText className="w-4 h-4 mr-2" />
+              Iniciar Registro Diário
+            </Button>
           </div>
 
           {/* Back Button */}
