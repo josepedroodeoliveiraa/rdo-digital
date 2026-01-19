@@ -6,14 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RDOCard } from '@/components/rdo/RDOCard';
 import { StatusFilter } from '@/components/rdo/StatusFilter';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { PipelineStatus } from '@/types';
 import { Link } from 'react-router-dom';
 import { hasAnyRisk } from '@/lib/riskAnalysis';
+import { useAuth } from '@/contexts/AuthContext';
 
 type FilterType = PipelineStatus | 'all' | 'at_risk';
 
 export default function RDOList() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const initialStatus = searchParams.get('status') as PipelineStatus | null;
   const initialFilter = searchParams.get('filter');
@@ -46,7 +48,7 @@ export default function RDOList() {
     return matchesStatus && matchesSearch;
   });
 
-  const isLeader = currentUser.role === 'leader';
+  const isLeader = user?.role === 'leader';
 
   return (
     <AppLayout title="Obras (RDOs)">

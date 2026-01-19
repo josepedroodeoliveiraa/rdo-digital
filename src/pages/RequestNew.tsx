@@ -7,13 +7,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function RequestNew() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   
@@ -23,7 +25,7 @@ export default function RequestNew() {
   const rdo = mockRDOs.find(r => r.id === rdoId);
   const dailyRecord = rdo?.dailyRecords.find(dr => dr.id === dailyRecordId);
   
-  const isLeader = currentUser.role === 'leader';
+  const isLeader = user?.role === 'leader';
   
   // Form state
   const [type, setType] = useState<'material' | 'tool'>('material');

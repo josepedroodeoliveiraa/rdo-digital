@@ -1,7 +1,8 @@
 import { User, Settings, LogOut, ChevronRight, Shield, Bell, HelpCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
-import { currentUser } from '@/data/mockData';
+import { useAuth } from '@/contexts/AuthContext';
 
 const menuItems = [
   { icon: Bell, label: 'Notificações', path: '/settings/notifications' },
@@ -18,6 +19,14 @@ const roleLabels: Record<string, string> = {
 };
 
 export default function Profile() {
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
   return (
     <AppLayout title="Perfil">
       <div className="animate-fade-in">
@@ -28,9 +37,9 @@ export default function Profile() {
               <User className="w-10 h-10 text-accent-foreground" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">{currentUser.name}</h2>
-              <p className="text-primary-foreground/70">{roleLabels[currentUser.role]}</p>
-              <p className="text-sm text-primary-foreground/60">{currentUser.email}</p>
+              <h2 className="text-xl font-bold">{user?.name || 'Usuário'}</h2>
+              <p className="text-primary-foreground/70">{roleLabels[user?.role || 'third_party']}</p>
+              <p className="text-sm text-primary-foreground/60">{user?.email}</p>
             </div>
           </div>
         </div>
@@ -72,7 +81,7 @@ export default function Profile() {
 
         {/* Logout */}
         <div className="px-4 py-4">
-          <Button variant="destructive" className="w-full" size="lg">
+          <Button variant="destructive" className="w-full" size="lg" onClick={handleLogout}>
             <LogOut className="w-5 h-5 mr-2" />
             Sair
           </Button>

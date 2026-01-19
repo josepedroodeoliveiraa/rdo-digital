@@ -12,13 +12,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { canCreateDailyLog, getWorkTypeLabel, getRoleLabel } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import { useDailyRecords, createDailyRecord } from '@/hooks/useDailyRecords';
 import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
+import { useAuth } from '@/contexts/AuthContext';
 
 type DailyLogStep = 'overview' | 'ppe' | 'services' | 'signature';
 
