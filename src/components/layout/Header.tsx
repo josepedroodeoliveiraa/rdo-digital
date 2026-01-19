@@ -1,6 +1,7 @@
 import { Bell, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { currentUser, mockAlerts } from '@/data/mockData';
+import { mockAlerts } from '@/data/mockData';
+import { useAuth } from '@/contexts/AuthContext';
 
 interface HeaderProps {
   title?: string;
@@ -8,6 +9,7 @@ interface HeaderProps {
 }
 
 export function Header({ title = 'RDO Digital' }: HeaderProps) {
+  const { user } = useAuth();
   const unacknowledgedAlerts = mockAlerts.filter(a => !a.acknowledged).length;
 
   return (
@@ -19,7 +21,7 @@ export function Header({ title = 'RDO Digital' }: HeaderProps) {
           </div>
           <div>
             <h1 className="font-bold text-lg">{title}</h1>
-            <p className="text-xs text-primary-foreground/70">{currentUser.name}</p>
+            <p className="text-xs text-primary-foreground/70">{user?.name || 'Usuário'}</p>
           </div>
         </div>
         

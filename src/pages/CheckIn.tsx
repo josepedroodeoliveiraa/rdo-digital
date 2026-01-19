@@ -9,18 +9,20 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { useGeolocation, calculateDistance, formatDistance } from '@/hooks/useGeolocation';
 import { useCamera } from '@/hooks/useCamera';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { RDO } from '@/types';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
 
 const VALID_RADIUS_METERS = 100; // 100 meters radius
 
-// Check if user is supervisor
-const isSupervisor = currentUser.role === 'supervisor' || currentUser.role === 'manager';
-
 export default function CheckIn() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
+  
+  // Check if user is supervisor
+  const isSupervisor = user?.role === 'supervisor' || user?.role === 'manager';
   
   const [selectedRDO, setSelectedRDO] = useState<RDO | null>(null);
   const [showRDOSelector, setShowRDOSelector] = useState(false);

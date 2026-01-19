@@ -1,12 +1,14 @@
 import { Plus, MapPin, FolderOpen, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
-import { currentUser } from '@/data/mockData';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function QuickActions() {
-  const isLeader = currentUser.role === 'leader';
-  const isSupervisor = currentUser.role === 'supervisor';
-  const isManager = currentUser.role === 'manager';
+  const { user } = useAuth();
+  
+  const isLeader = user?.role === 'leader';
+  const isSupervisor = user?.role === 'supervisor';
+  const isManager = user?.role === 'manager';
 
   return (
     <section className="px-4 py-4">

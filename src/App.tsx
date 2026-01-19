@@ -3,6 +3,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import Dashboard from "./pages/Dashboard";
 import RDOList from "./pages/RDOList";
 import RDODetail from "./pages/RDODetail";
@@ -14,33 +16,43 @@ import RequestNew from "./pages/RequestNew";
 import CheckIn from "./pages/CheckIn";
 import SiteVisit from "./pages/SiteVisit";
 import Profile from "./pages/Profile";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/rdos" element={<RDOList />} />
-          <Route path="/rdos/:id" element={<RDODetail />} />
-          <Route path="/rdos/:id/daily-record/new" element={<DailyRecordNew />} />
-          <Route path="/rdos/:id/daily-record/:recordId" element={<DailyRecordDetail />} />
-          <Route path="/alerts" element={<Alerts />} />
-          <Route path="/requests" element={<Requests />} />
-          <Route path="/requests/new" element={<RequestNew />} />
-          <Route path="/checkin" element={<CheckIn />} />
-          <Route path="/site-visit" element={<SiteVisit />} />
-          <Route path="/profile" element={<Profile />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
+    <AuthProvider>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            {/* Public routes */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            
+            {/* Protected routes */}
+            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/rdos" element={<ProtectedRoute><RDOList /></ProtectedRoute>} />
+            <Route path="/rdos/:id" element={<ProtectedRoute><RDODetail /></ProtectedRoute>} />
+            <Route path="/rdos/:id/daily-record/new" element={<ProtectedRoute><DailyRecordNew /></ProtectedRoute>} />
+            <Route path="/rdos/:id/daily-record/:recordId" element={<ProtectedRoute><DailyRecordDetail /></ProtectedRoute>} />
+            <Route path="/alerts" element={<ProtectedRoute><Alerts /></ProtectedRoute>} />
+            <Route path="/requests" element={<ProtectedRoute><Requests /></ProtectedRoute>} />
+            <Route path="/requests/new" element={<ProtectedRoute><RequestNew /></ProtectedRoute>} />
+            <Route path="/checkin" element={<ProtectedRoute><CheckIn /></ProtectedRoute>} />
+            <Route path="/site-visit" element={<ProtectedRoute><SiteVisit /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+            
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </AuthProvider>
   </QueryClientProvider>
 );
 

@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Request, RequestStatus } from '@/types';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { useAuth } from '@/contexts/AuthContext';
 
 const mockRequests: Request[] = [
   {
@@ -66,10 +67,11 @@ const urgencyLabels: Record<string, { label: string; className: string }> = {
 type FilterStatus = RequestStatus | 'all';
 
 export default function Requests() {
+  const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<FilterStatus>('all');
   const [showContextWarning, setShowContextWarning] = useState(false);
   
-  const isLeader = currentUser.role === 'leader';
+  const isLeader = user?.role === 'leader';
 
   const filteredRequests = mockRequests.filter(
     req => statusFilter === 'all' || req.status === statusFilter

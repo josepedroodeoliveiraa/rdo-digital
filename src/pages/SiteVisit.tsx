@@ -14,9 +14,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { useGeolocation, calculateDistance, formatDistance } from '@/hooks/useGeolocation';
 import { useCamera } from '@/hooks/useCamera';
-import { mockRDOs, currentUser } from '@/data/mockData';
+import { mockRDOs } from '@/data/mockData';
 import { RDO } from '@/types';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
 
 const VALID_RADIUS_METERS = 100;
 

@@ -7,7 +7,7 @@ import {
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { mockRDOs, pipelineLabels, pipelineColors, mockAlerts, currentUser } from '@/data/mockData';
+import { mockRDOs, pipelineLabels, pipelineColors, mockAlerts } from '@/data/mockData';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -21,8 +21,10 @@ import { ScaffoldValidationModal } from '@/components/rdo/ScaffoldValidationModa
 import { RDOValidationStatus, ScaffoldValidationStatus, ScaffoldValidation } from '@/types';
 import { getScaffoldStatusDisplay } from '@/lib/scaffoldValidation';
 import { useDailyRecords } from '@/hooks/useDailyRecords';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function RDODetail() {
+  const { user } = useAuth();
   const { id } = useParams();
   const [showValidationModal, setShowValidationModal] = useState(false);
   const [showScaffoldModal, setShowScaffoldModal] = useState(false);
@@ -34,6 +36,9 @@ export default function RDODetail() {
   
   const rdo = mockRDOs.find(r => r.id === id);
   const alerts = mockAlerts.filter(a => a.rdoId === id && !a.acknowledged);
+  
+  // Create a user object compatible with permissions
+  const currentUser = user || { id: '', name: '', email: '', role: 'third_party' as const };
 
   // Initialize scaffold validation state from RDO
   useEffect(() => {
