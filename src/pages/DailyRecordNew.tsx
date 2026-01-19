@@ -24,9 +24,13 @@ import { useAuth } from '@/contexts/AuthContext';
 type DailyLogStep = 'overview' | 'ppe' | 'services' | 'signature';
 
 export default function DailyRecordNew() {
+  const { user } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
   const rdo = mockRDOs.find(r => r.id === id);
+  
+  // Create a user object compatible with permissions
+  const currentUser = user || { id: '', name: '', email: '', role: 'third_party' as const };
   
   // Use the daily records hook for automatic refresh
   const { addRecord, getRecordByDate } = useDailyRecords(id || '');
