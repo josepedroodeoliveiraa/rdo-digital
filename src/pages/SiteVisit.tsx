@@ -63,10 +63,14 @@ const scaffoldItems = [
 ] as const;
 
 export default function SiteVisit() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const rdoIdParam = searchParams.get('rdoId');
   const videoRef = useRef<HTMLVideoElement>(null);
+  
+  // Create a user object compatible with permissions
+  const currentUser = user || { id: '', name: '', email: '', role: 'third_party' as const };
   
   const [selectedRDO, setSelectedRDO] = useState<RDO | null>(
     rdoIdParam ? mockRDOs.find(r => r.id === rdoIdParam) || null : null
