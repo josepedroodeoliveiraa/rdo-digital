@@ -1,4 +1,4 @@
-import { Home, FileText, AlertTriangle, ClipboardList, User } from 'lucide-react';
+import { Home, FileText, AlertTriangle, ClipboardList, User, Calculator } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { mockAlerts } from '@/data/mockData';
@@ -7,7 +7,7 @@ const navItems = [
   { icon: Home, label: 'Início', path: '/' },
   { icon: FileText, label: 'RDOs', path: '/rdos' },
   { icon: AlertTriangle, label: 'Alertas', path: '/alerts' },
-  { icon: ClipboardList, label: 'Requisições', path: '/requests' },
+  { icon: Calculator, label: 'Preços', path: '/precificador' },
   { icon: User, label: 'Perfil', path: '/profile' },
 ];
 
